@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#171c2c" />
+    <meta name="description" content="Побег от Борисова — 3D-раннер по бесконечному офису с задачами и догоняющим начальником." />
+    <title>Побег от Борисова</title>
+  </head>
+  <body>
+    <main id="app">
+      <div id="game-canvas" aria-hidden="true"></div>
+
+      <section id="menu-screen" class="screen" aria-labelledby="game-title">
+        <div class="panel menu-panel">
+          <p class="eyebrow">Отдел паспортизации</p>
+          <h1 id="game-title">ПОБЕГ<br /><span>ОТ БОРИСОВА</span></h1>
+          <p class="menu-lead">Уворачивайся от задач. Если не получилось — придётся их выполнить.</p>
+          <h2 class="section-title">Выбери своего специалиста</h2>
+          <div id="role-list" class="role-grid" aria-label="Персонажи"></div>
+          <button id="start-button" class="primary-button" type="button">Начать забег <span aria-hidden="true">→</span></button>
+          <div class="control-hints" aria-label="Управление">
+            <span><kbd>←</kbd><kbd>→</kbd> дорожка</span>
+            <span><kbd>↑</kbd> прыжок</span>
+            <span><kbd>↓</kbd> подкат</span>
+            <span class="touch-hint">Свайпы и кнопки на смартфоне</span>
+          </div>
+        </div>
+      </section>
+
+      <section id="hud" aria-label="Игровая информация" hidden>
+        <div class="hud-top">
+          <div class="hud-block score-block">
+            <span class="hud-label">СЧЁТ</span>
+            <strong id="score-value">000000</strong>
+            <span class="best-line">Рекорд <span id="best-value">0</span></span>
+          </div>
+          <div class="hud-block boss-block">
+            <span class="hud-label">НАЧАЛЬНИК</span>
+            <div id="boss-meter" class="boss-meter" aria-label="Дистанция до начальника: 3 из 3">
+              <span class="boss-step"></span>
+              <span class="boss-step"></span>
+              <span class="boss-step"></span>
+            </div>
+            <span id="boss-status" class="best-line">Не догоняет</span>
+          </div>
+          <div class="hud-actions">
+            <button id="sound-button" class="icon-button" type="button" aria-label="Выключить звук" aria-pressed="false">ЗВУК: ВКЛ</button>
+            <button id="pause-button" class="icon-button" type="button" aria-label="Пауза">ПАУЗА</button>
+          </div>
+        </div>
+        <div class="distance-pill"><span id="distance-value">0</span> м</div>
+        <div id="coin-pill" class="coin-pill" hidden>Монеты: <span id="coin-value">0</span></div>
+        <div id="touch-controls" aria-label="Экранное управление">
+          <button type="button" data-action="left" aria-label="Перейти на дорожку левее"><span aria-hidden="true">←</span><small>Влево</small></button>
+          <button type="button" data-action="right" aria-label="Перейти на дорожку правее"><span aria-hidden="true">→</span><small>Вправо</small></button>
+          <button type="button" data-action="jump" aria-label="Прыжок"><span aria-hidden="true">↑</span><small>Прыжок</small></button>
+          <button type="button" data-action="slide" aria-label="Подкат"><span aria-hidden="true">↓</span><small>Подкат</small></button>
+        </div>
+      </section>
+
+      <dialog id="task-dialog" closedby="none" aria-labelledby="task-title" aria-describedby="task-instruction task-lock-note">
+        <div class="dialog-heading">
+          <p class="eyebrow">ПОЙМАЛ ЗАДАЧУ</p>
+          <div id="task-timer" class="task-timer" aria-label="Осталось 4 секунды">4.0</div>
+        </div>
+        <h2 id="task-title">Задача</h2>
+        <p id="task-instruction">Выполни задачу до истечения времени.</p>
+        <div id="task-content"></div>
+        <p id="task-lock-note" class="dialog-note">Закрыть окно нельзя: задачу нужно выполнить или дождаться тайм-аута.</p>
+        <p id="task-feedback" class="task-feedback" aria-live="polite"></p>
+      </dialog>
+
+      <dialog id="pause-dialog" aria-labelledby="pause-title">
+        <p class="eyebrow">ПЕРЕРЫВ</p>
+        <h2 id="pause-title">Забег на паузе</h2>
+        <p>Дедлайн подождёт. Но недолго.</p>
+        <div class="dialog-actions">
+          <button id="resume-button" class="primary-button" type="button" autofocus>Продолжить</button>
+          <button id="restart-button" class="secondary-button" type="button">Начать заново</button>
+          <button id="menu-button" class="text-button" type="button">В меню</button>
+        </div>
+      </dialog>
+
+      <section id="game-over-screen" class="screen" aria-labelledby="game-over-title" hidden>
+        <div class="panel result-panel">
+          <p class="eyebrow">НАЧАЛЬНИК ДОГНАЛ</p>
+          <h2 id="game-over-title">ПРИДЁТСЯ<br /><span>ПОРАБОТАТЬ</span></h2>
+          <p id="game-over-message">Забег окончен, но задачи остались.</p>
+          <p id="coins-earned" class="coins-earned" hidden></p>
+          <div class="result-stats">
+            <div><span>Счёт</span><strong id="final-score">0</strong></div>
+            <div><span>Рекорд</span><strong id="final-best">0</strong></div>
+          </div>
+          <button id="retry-button" class="primary-button" type="button">Ещё раз <span aria-hidden="true">↻</span></button>
+          <button id="change-role-button" class="text-button" type="button">Сменить героя</button>
+        </div>
+      </section>
+
+      <section id="fatal-error" class="screen" aria-labelledby="fatal-title" hidden>
+        <div class="panel result-panel">
+          <p class="eyebrow">ТЕХНИЧЕСКАЯ ЗАДАЧА</p>
+          <h2 id="fatal-title">Не удалось запустить 3D</h2>
+          <p id="fatal-message">Для игры нужен браузер с поддержкой WebGL.</p>
+          <button id="reload-button" class="primary-button" type="button">Перезапустить</button>
+        </div>
+      </section>
+
+      <div id="status-announcer" class="visually-hidden" aria-live="polite" aria-atomic="true"></div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

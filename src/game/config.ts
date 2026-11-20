@@ -1,0 +1,19 @@
+import type { Lane } from './types';
+
+export const LANE_X: Record<Lane, number> = {
+  0: -2.25,
+  1: 0,
+  2: 2.25,
+};
+
+export const START_SPEED = 10;
+export const MAX_SPEED = 26;
+export const SEGMENT_COUNT = 8;
+export const SEGMENT_LENGTH = 12;
+export const CAMERA_Z = 8;
+export const PLAYER_Z = 1.5;
+export const SLIDE_DURATION = 0.65;
+export const BOSS_RECOVERY_SECONDS = 12;
+export const MAX_FRAME_DELTA = 0.05;
+export const BEST_SCORE_KEY = 'office-runner-best';
+export const SOUND_KEY = 'office-runner-sound';

@@ -1,0 +1,320 @@
+import * as THREE from 'three';
+import type { ObstacleState, RoleDefinition, TaskDefinition } from './types';
+
+export interface ActorRig {
+  group: THREE.Group;
+  update: (time: number, running: boolean, sliding: boolean, airborne: boolean) => void;
+}
+
+const geometries = new Map<string, THREE.BufferGeometry>();
+const materials = new Map<number, THREE.MeshLambertMaterial>();
+const labelMaterials = new Map<string, THREE.MeshBasicMaterial>();
+
+function material(color: number): THREE.MeshLambertMaterial {
+  let value = materials.get(color);
+  if (!value) {
+    value = new THREE.MeshLambertMaterial({ color, flatShading: true });
+    materials.set(color, value);
+  }
+  return value;
+}
+
+function boxGeometry(width: number, height: number, depth: number): THREE.BufferGeometry {
+  const key = `box:${width}:${height}:${depth}`;
+  let geometry = geometries.get(key);
+  if (!geometry) {
+    geometry = new THREE.BoxGeometry(width, height, depth);
+    geometries.set(key, geometry);
+  }
+  return geometry;
+}
+
+function planeGeometry(width: number, height: number): THREE.BufferGeometry {
+  const key = `plane:${width}:${height}`;
+  let geometry = geometries.get(key);
+  if (!geometry) {
+    geometry = new THREE.PlaneGeometry(width, height);
+    geometries.set(key, geometry);
+  }
+  return geometry;
+}
+
+function box(width: number, height: number, depth: number, color: number): THREE.Mesh {
+  return new THREE.Mesh(boxGeometry(width, height, depth), material(color));
+}
+
+function cylinder(radiusTop: number, radiusBottom: number, height: number, color: number, segments = 6): THREE.Mesh {
+  const key = `cylinder:${radiusTop}:${radiusBottom}:${height}:${segments}`;
+  let geometry = geometries.get(key);
+  if (!geometry) {
+    geometry = new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments);
+    geometries.set(key, geometry);
+  }
+  return new THREE.Mesh(geometry, material(color));
+}
+
+function addBox(parent: THREE.Object3D, width: number, height: number, depth: number, color: number, x: number, y: number, z: number): THREE.Mesh {
+  const mesh = box(width, height, depth, color);
+  mesh.position.set(x, y, z);
+  parent.add(mesh);
+  return mesh;
+}
+
+function labelMaterial(text: string): THREE.MeshBasicMaterial {
+  let result = labelMaterials.get(text);
+  if (result) return result;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 96;
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas 2D недоступен');
+  context.imageSmoothingEnabled = false;
+  context.fillStyle = '#171c2c';
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.strokeStyle = '#ffd166';
+  context.lineWidth = 6;
+  context.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+  context.fillStyle = '#f7f2df';
+  context.font = 'bold 42px monospace';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.magFilter = THREE.NearestFilter;
+  texture.minFilter = THREE.NearestFilter;
+  texture.colorSpace = THREE.SRGBColorSpace;
+  result = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false });
+  labelMaterials.set(text, result);
+  return result;
+}
+
+function addLabel(parent: THREE.Group, text: string, y: number, z: number, width = 2.3): void {
+  const label = new THREE.Mesh(planeGeometry(width, 0.46), labelMaterial(text));
+  label.position.set(0, y, z);
+  parent.add(label);
+}
+
+export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
+  const group = new THREE.Group();
+  const body = new THREE.Group();
+  group.add(body);
+  const primary = isBoss ? 0x3b2535 : role.primaryColor;
+  const accent = isBoss ? 0xff6b6b : role.accentColor;
+  const skin = isBoss ? 0xd6a077 : 0xe6b58c;
+  const dark = 0x202435;
+
+  addBox(body, 0.92, 1.05, 0.54, primary, 0, 1.48, 0);
+  addBox(body, 0.78, 0.72, 0.72, skin, 0, 2.36, 0);
+  addBox(body, 0.84, 0.2, 0.78, isBoss ? 0x6b6570 : 0x3a2b2b, 0, 2.77, -0.02);
+  addBox(body, 0.11, 0.09, 0.04, dark, -0.18, 2.4, -0.375);
+  addBox(body, 0.11, 0.09, 0.04, dark, 0.18, 2.4, -0.375);
+
+  const leftArm = new THREE.Group();
+  const rightArm = new THREE.Group();
+  leftArm.position.set(-0.59, 1.93, 0);
+  rightArm.position.set(0.59, 1.93, 0);
+  addBox(leftArm, 0.25, 0.88, 0.28, primary, 0, -0.4, 0);
+  addBox(rightArm, 0.25, 0.88, 0.28, primary, 0, -0.4, 0);
+  addBox(leftArm, 0.24, 0.22, 0.27, skin, 0, -0.88, 0);
+  addBox(rightArm, 0.24, 0.22, 0.27, skin, 0, -0.88, 0);
+  body.add(leftArm, rightArm);
+
+  const leftLeg = new THREE.Group();
+  const rightLeg = new THREE.Group();
+  leftLeg.position.set(-0.25, 0.98, 0);
+  rightLeg.position.set(0.25, 0.98, 0);
+  addBox(leftLeg, 0.34, 0.88, 0.38, dark, 0, -0.43, 0);
+  addBox(rightLeg, 0.34, 0.88, 0.38, dark, 0, -0.43, 0);
+  addBox(leftLeg, 0.37, 0.2, 0.58, 0x151923, 0, -0.88, -0.1);
+  addBox(rightLeg, 0.37, 0.2, 0.58, 0x151923, 0, -0.88, -0.1);
+  body.add(leftLeg, rightLeg);
+
+  const shadow = new THREE.Mesh(
+    new THREE.CircleGeometry(0.72, 12),
+    new THREE.MeshBasicMaterial({ color: 0x101522, transparent: true, opacity: 0.24, depthWrite: false }),
+  );
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = 0.015;
+  group.add(shadow);
+
+  if (isBoss) {
+    addBox(body, 0.14, 0.72, 0.04, accent, 0, 1.53, -0.29);
+    addBox(body, 0.72, 0.9, 0.12, 0xc28b45, 0.83, 1.03, 0);
+    body.scale.setScalar(1.12);
+  } else {
+    addBox(body, 0.62, 0.78, 0.2, 0x263043, 0, 1.45, 0.38);
+    addBox(body, 0.14, 0.55, 0.2, accent, -0.48, 2.38, 0);
+    addBox(body, 0.14, 0.55, 0.2, accent, 0.48, 2.38, 0);
+    addBox(body, 0.88, 0.1, 0.15, accent, 0, 2.78, 0);
+  }
+
+  return {
+    group,
+    update(time, running, sliding, airborne) {
+      const stride = running ? Math.sin(time * 12) * 0.72 : 0;
+      leftArm.rotation.x = airborne ? -1.2 : stride;
+      rightArm.rotation.x = airborne ? -1.2 : -stride;
+      leftLeg.rotation.x = airborne ? 0.45 : -stride;
+      rightLeg.rotation.x = airborne ? -0.45 : stride;
+      body.position.y = running && !airborne ? Math.abs(Math.sin(time * 12)) * 0.06 : 0;
+      const baseScale = isBoss ? 1.12 : 1;
+      body.scale.set(baseScale, baseScale * (sliding ? 0.56 : 1), baseScale);
+      body.rotation.x = sliding ? -0.35 : 0;
+      shadow.scale.setScalar(airborne ? 0.72 : 1);
+    },
+  };
+}
+
+function createPresentation(group: THREE.Group): void {
+  addBox(group, 1.7, 1.25, 0.16, 0x34415e, 0, 1.35, 0);
+  addBox(group, 1.48, 1.02, 0.04, 0xe9edf5, 0, 1.35, 0.1);
+  addBox(group, 0.24, 0.4, 0.04, 0x5c7cfa, -0.42, 1.18, 0.14);
+  addBox(group, 0.24, 0.65, 0.04, 0xff7a59, 0, 1.3, 0.14);
+  addBox(group, 0.24, 0.82, 0.04, 0x55d6be, 0.42, 1.39, 0.14);
+  addBox(group, 0.16, 0.72, 0.16, 0x566078, 0, 0.4, 0);
+  addBox(group, 1.05, 0.12, 0.65, 0x566078, 0, 0.06, 0);
+}
+
+function createDocuments(group: THREE.Group): void {
+  for (let index = 0; index < 6; index += 1) {
+    const sheet = addBox(group, 1.3, 0.12, 0.92, index % 2 === 0 ? 0xf7f2df : 0xdfe5e9, 0, 0.12 + index * 0.14, 0);
+    sheet.rotation.y = (index % 3 - 1) * 0.08;
+  }
+  addBox(group, 0.65, 0.05, 0.08, 0x5c7cfa, -0.15, 0.91, 0.14);
+  addBox(group, 0.42, 0.05, 0.08, 0xff6b6b, 0.2, 0.91, -0.15);
+}
+
+function createDesign(group: THREE.Group): void {
+  addBox(group, 1.5, 1.4, 0.18, 0x3a2b4b, 0, 1.1, 0);
+  addBox(group, 1.28, 1.14, 0.04, 0xf7f2df, 0, 1.1, 0.12);
+  addBox(group, 0.36, 0.36, 0.05, 0xb24bd8, -0.37, 1.27, 0.16);
+  addBox(group, 0.36, 0.36, 0.05, 0x55d6be, 0.05, 1.27, 0.16);
+  addBox(group, 0.36, 0.36, 0.05, 0xffd166, 0.4, 0.86, 0.16);
+  addBox(group, 0.7, 0.1, 0.05, 0x566078, -0.15, 0.76, 0.16);
+}
+
+function createDashboard(group: THREE.Group): void {
+  addBox(group, 1.65, 1.15, 0.2, 0x263d52, 0, 1.25, 0);
+  addBox(group, 1.42, 0.92, 0.04, 0x172b3a, 0, 1.25, 0.13);
+  addBox(group, 0.24, 0.34, 0.04, 0x55d6be, -0.42, 1.05, 0.17);
+  addBox(group, 0.24, 0.56, 0.04, 0xffd166, 0, 1.16, 0.17);
+  addBox(group, 0.24, 0.75, 0.04, 0xff7a59, 0.42, 1.26, 0.17);
+  addBox(group, 0.18, 0.6, 0.18, 0x566078, 0, 0.4, 0);
+  addBox(group, 0.9, 0.1, 0.6, 0x566078, 0, 0.06, 0);
+}
+
+function createMobile(group: THREE.Group): void {
+  addBox(group, 0.96, 1.72, 0.25, 0x202435, 0, 1.1, 0);
+  addBox(group, 0.76, 1.38, 0.04, 0xffd9c7, 0, 1.12, 0.15);
+  addBox(group, 0.54, 0.32, 0.04, 0xff7a59, 0, 1.52, 0.19);
+  addBox(group, 0.54, 0.18, 0.04, 0x55d6be, 0, 1.03, 0.19);
+  addBox(group, 0.54, 0.18, 0.04, 0x5c7cfa, 0, 0.72, 0.19);
+  const base = cylinder(0.58, 0.7, 0.18, 0x566078, 6);
+  base.position.set(0, 0.09, 0);
+  group.add(base);
+}
+
+function createIt(group: THREE.Group): void {
+  addBox(group, 1.08, 1.65, 0.94, 0x35424d, 0, 0.86, 0);
+  for (let index = 0; index < 4; index += 1) {
+    addBox(group, 0.74, 0.2, 0.04, 0x20292f, -0.08, 0.4 + index * 0.32, 0.49);
+    addBox(group, 0.1, 0.1, 0.05, index % 2 ? 0xffd166 : 0x55d6be, 0.35, 0.4 + index * 0.32, 0.52);
+  }
+  const cable = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.07, 4, 10, Math.PI * 1.5), material(0xff7a59));
+  cable.position.set(0.62, 0.4, 0.1);
+  cable.rotation.x = Math.PI / 2;
+  group.add(cable);
+}
+
+function createGenericObstacle(group: THREE.Group, color: number): void {
+  addBox(group, 1.5, 1.5, 0.22, 0x34415e, 0, 1.15, 0);
+  addBox(group, 1.26, 1.26, 0.04, 0xf7f2df, 0, 1.15, 0.14);
+  addBox(group, 0.92, 0.92, 0.05, color, 0, 1.15, 0.18);
+  addBox(group, 0.16, 0.72, 0.16, 0x566078, 0, 0.4, 0);
+  addBox(group, 1.05, 0.12, 0.65, 0x566078, 0, 0.06, 0);
+}
+
+export function createObstacle(obstacle: ObstacleState, task: TaskDefinition): THREE.Group {
+  const group = new THREE.Group();
+  const model = new THREE.Group();
+  group.add(model);
+  if (task.id === 'presentation') createPresentation(model);
+  else if (task.id === 'documents') createDocuments(model);
+  else if (task.id === 'design') createDesign(model);
+  else if (task.id === 'dashboard') createDashboard(model);
+  else if (task.id === 'mobile') createMobile(model);
+  else if (task.id === 'it') createIt(model);
+  else createGenericObstacle(model, task.color);
+
+  if (obstacle.avoidance === 'jump') {
+    model.scale.y = 0.54;
+    addLabel(group, task.shortTitle, 1.25, 0.15);
+  } else if (obstacle.avoidance === 'slide') {
+    model.position.y = 1.55;
+    addBox(group, 0.12, 2.9, 0.12, 0x566078, -0.94, 1.45, 0);
+    addBox(group, 0.12, 2.9, 0.12, 0x566078, 0.94, 1.45, 0);
+    addLabel(group, task.shortTitle, 3.02, 0.15);
+  } else {
+    addLabel(group, task.shortTitle, 2.45, 0.15);
+  }
+  return group;
+}
+
+export function createCoin(): THREE.Group {
+  const group = new THREE.Group();
+  const coin = cylinder(0.34, 0.34, 0.12, 0xffd166, 12);
+  coin.rotation.x = Math.PI / 2;
+  coin.position.y = 0.9;
+  group.add(coin);
+  const inner = cylinder(0.22, 0.22, 0.14, 0xffe09a, 12);
+  inner.rotation.x = Math.PI / 2;
+  inner.position.y = 0.9;
+  group.add(inner);
+  return group;
+}
+
+function createDesk(): THREE.Group {
+  const desk = new THREE.Group();
+  addBox(desk, 2.1, 0.16, 1.15, 0xb8885a, 0, 0.88, 0);
+  addBox(desk, 0.14, 0.86, 0.14, 0x566078, -0.82, 0.43, -0.38);
+  addBox(desk, 0.14, 0.86, 0.14, 0x566078, 0.82, 0.43, -0.38);
+  addBox(desk, 0.14, 0.86, 0.14, 0x566078, -0.82, 0.43, 0.38);
+  addBox(desk, 0.14, 0.86, 0.14, 0x566078, 0.82, 0.43, 0.38);
+  addBox(desk, 0.96, 0.66, 0.1, 0x2b354e, 0, 1.38, 0);
+  addBox(desk, 0.78, 0.48, 0.03, 0x76c7c0, 0, 1.38, 0.07);
+  addBox(desk, 0.12, 0.45, 0.12, 0x566078, 0, 1.02, 0);
+  addBox(desk, 0.76, 0.08, 0.32, 0x34415e, 0, 1.01, 0.38);
+  return desk;
+}
+
+export function createOfficeSegment(index: number): THREE.Group {
+  const group = new THREE.Group();
+  const floorColor = index % 2 === 0 ? 0xc9d2d2 : 0xbfcaca;
+  addBox(group, 12, 0.16, 12, floorColor, 0, -0.1, 0);
+  for (const x of [-3.38, -1.13, 1.13, 3.38]) {
+    addBox(group, 0.045, 0.02, 12, 0x93a9aa, x, 0.005, 0);
+  }
+  addBox(group, 0.2, 4.8, 12, 0x708897, -6, 2.35, 0);
+  addBox(group, 0.2, 4.8, 12, 0x708897, 6, 2.35, 0);
+  addBox(group, 0.24, 0.5, 12, 0x34495e, -5.86, 0.25, 0);
+  addBox(group, 0.24, 0.5, 12, 0x34495e, 5.86, 0.25, 0);
+
+  for (const z of [-3.6, 3.6]) {
+    const leftDesk = createDesk();
+    leftDesk.position.set(-4.65, 0, z);
+    leftDesk.rotation.y = Math.PI / 2;
+    group.add(leftDesk);
+    const rightDesk = createDesk();
+    rightDesk.position.set(4.65, 0, -z);
+    rightDesk.rotation.y = -Math.PI / 2;
+    group.add(rightDesk);
+    addBox(group, 1.2, 0.16, 1.1, index % 2 ? 0xff7a59 : 0x5c7cfa, -4.6, 0.5, z + 1.45);
+    addBox(group, 1.2, 0.16, 1.1, index % 2 ? 0x5c7cfa : 0xff7a59, 4.6, 0.5, -z - 1.45);
+  }
+
+  for (const z of [-4, 0, 4]) {
+    addBox(group, 11.8, 0.12, 0.16, 0x526a78, 0, 4.65, z);
+    addBox(group, 2.1, 0.06, 0.75, 0xffedbe, index % 2 ? -2.4 : 2.4, 4.55, z);
+  }
+  return group;
+}

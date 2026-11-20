@@ -1,0 +1,233 @@
+import {
+  BOSS_RECOVERY_SECONDS,
+  MAX_SPEED,
+  PLAYER_Z,
+  SLIDE_DURATION,
+  START_SPEED,
+} from './config';
+import type {
+  Avoidance,
+  CoinState,
+  InputAction,
+  Lane,
+  ObstacleState,
+  PlayerState,
+  RoleDefinition,
+  SimulationSnapshot,
+  StepResult,
+} from './types';
+
+const LANES: readonly Lane[] = [0, 1, 2];
+
+export class RunnerSimulation {
+  private role: RoleDefinition;
+  private player: PlayerState = { lane: 1, y: 0, sliding: false };
+  private obstacles: ObstacleState[] = [];
+  private coins: CoinState[] = [];
+  private distance = 0;
+  private speed = START_SPEED;
+  private bossDistance: 0 | 1 | 2 | 3 = 3;
+  private completedTasks = 0;
+  private coinCount = 0;
+  private verticalVelocity = 0;
+  private slideTime = 0;
+  private cleanRunTime = 0;
+  private spawnCountdown = 25;
+  private coinSpawnCountdown = 12;
+  private previousSafeLane: Lane = 1;
+  private nextObstacleId = 1;
+  private nextCoinId = 1;
+  private seed = 0x9e3779b9;
+
+  constructor(role: RoleDefinition) {
+    this.role = role;
+    this.reset(role);
+  }
+
+  reset(role = this.role): void {
+    this.role = role;
+    this.player = { lane: 1, y: 0, sliding: false };
+    this.obstacles = [];
+    this.coins = [];
+    this.distance = 0;
+    this.speed = START_SPEED;
+    this.bossDistance = 3;
+    this.completedTasks = 0;
+    this.coinCount = 0;
+    this.verticalVelocity = 0;
+    this.slideTime = 0;
+    this.cleanRunTime = 0;
+    this.spawnCountdown = 25;
+    this.coinSpawnCountdown = 12;
+    this.previousSafeLane = 1;
+    this.nextObstacleId = 1;
+    this.nextCoinId = 1;
+    this.seed = 0x9e3779b9;
+    this.spawnRow(-22);
+    this.spawnRow(-47);
+    this.spawnRow(-72);
+  }
+
+  dispatch(action: InputAction): void {
+    if (action === 'left') {
+      this.player.lane = Math.max(0, this.player.lane - 1) as Lane;
+    } else if (action === 'right') {
+      this.player.lane = Math.min(2, this.player.lane + 1) as Lane;
+    } else if (action === 'jump' && this.player.y <= 0.001) {
+      this.slideTime = 0;
+      this.player.sliding = false;
+      this.verticalVelocity = 8.8;
+    } else if (action === 'slide' && this.player.y <= 0.05) {
+      this.slideTime = SLIDE_DURATION;
+    }
+  }
+
+  update(dt: number): StepResult {
+    if (dt <= 0) return { kind: 'none' };
+    this.distance += this.speed * dt;
+    this.speed = Math.min(MAX_SPEED, START_SPEED + this.distance / 250);
+    const travel = this.speed * dt;
+
+    if (this.player.y > 0 || this.verticalVelocity > 0) {
+      this.verticalVelocity -= 22 * dt;
+      this.player.y += this.verticalVelocity * dt;
+      if (this.player.y <= 0) {
+        this.player.y = 0;
+        this.verticalVelocity = 0;
+      }
+    }
+    this.slideTime = Math.max(0, this.slideTime - dt);
+    this.player.sliding = this.slideTime > 0 && this.player.y <= 0.05;
+
+    for (const obstacle of this.obstacles) obstacle.z += travel;
+    for (const coin of this.coins) coin.z += travel;
+    this.spawnCountdown -= travel;
+    while (this.spawnCountdown <= 0) {
+      this.spawnRow(-72);
+      this.spawnCountdown += Math.max(22, 30 - this.speed * 0.25);
+    }
+    if (this.role.id === 'strunnikova') {
+      this.coinSpawnCountdown -= travel;
+      while (this.coinSpawnCountdown <= 0) {
+        this.spawnCoinRow(-72);
+        this.coinSpawnCountdown += 18 + this.random() * 12;
+      }
+    }
+
+    for (const coin of this.coins) {
+      if (coin.collected || coin.lane !== this.player.lane) continue;
+      if (Math.abs(coin.z - PLAYER_Z) > 0.7) continue;
+      coin.collected = true;
+      this.coinCount += 1;
+    }
+
+    for (const obstacle of this.obstacles) {
+      if (obstacle.resolved || obstacle.lane !== this.player.lane) continue;
+      if (Math.abs(obstacle.z - PLAYER_Z) > 0.78) continue;
+      const verticallyCleared =
+        (obstacle.avoidance === 'jump' && this.player.y > 1.05) ||
+        (obstacle.avoidance === 'slide' && this.player.sliding);
+      if (verticallyCleared) continue;
+      obstacle.resolved = true;
+      this.registerCollision();
+      return { kind: 'collision', obstacle: { ...obstacle } };
+    }
+
+    this.obstacles = this.obstacles.filter((obstacle) => obstacle.z < 9);
+    this.coins = this.coins.filter((coin) => !coin.collected && coin.z < 9);
+    if (this.bossDistance < 3) {
+      this.cleanRunTime += dt;
+      if (this.cleanRunTime >= BOSS_RECOVERY_SECONDS) {
+        this.cleanRunTime -= BOSS_RECOVERY_SECONDS;
+        this.bossDistance = Math.min(3, this.bossDistance + 1) as 1 | 2 | 3;
+      }
+    } else {
+      this.cleanRunTime = 0;
+    }
+    return { kind: 'none' };
+  }
+
+  resolveTask(success: boolean): { caught: boolean } {
+    if (success) {
+      this.completedTasks += 1;
+      return { caught: false };
+    }
+    this.bossDistance = Math.max(0, this.bossDistance - 1) as 0 | 1 | 2 | 3;
+    return { caught: this.bossDistance === 0 };
+  }
+
+  get snapshot(): SimulationSnapshot {
+    return {
+      distance: this.distance,
+      score: Math.floor(this.distance) + this.completedTasks * 100,
+      speed: this.speed,
+      bossDistance: this.bossDistance,
+      coinCount: this.coinCount,
+      player: { ...this.player },
+      obstacles: this.obstacles,
+      coins: this.coins,
+    };
+  }
+
+  private registerCollision(): void {
+    this.bossDistance = Math.max(1, this.bossDistance - 1) as 1 | 2 | 3;
+    this.cleanRunTime = 0;
+  }
+
+  private spawnRow(z: number): void {
+    const safeLane = this.nextSafeLane();
+    const otherLanes = LANES.filter((lane) => lane !== safeLane);
+    const pattern = Math.floor(this.random() * 3);
+    if (pattern === 0) {
+      const lane = otherLanes[Math.floor(this.random() * otherLanes.length)];
+      const avoidance: Avoidance = this.random() < 0.34 ? 'jump' : this.random() < 0.67 ? 'slide' : 'lane';
+      this.addObstacle(lane, z, avoidance);
+    } else if (pattern === 1) {
+      for (const lane of otherLanes) this.addObstacle(lane, z, 'lane');
+    } else {
+      this.addObstacle(safeLane, z, this.random() < 0.5 ? 'jump' : 'slide');
+    }
+    this.previousSafeLane = safeLane;
+  }
+
+  private nextSafeLane(): Lane {
+    const delta = Math.floor(this.random() * 3) - 1;
+    return Math.max(0, Math.min(2, this.previousSafeLane + delta)) as Lane;
+  }
+
+  private addObstacle(lane: Lane, z: number, avoidance: Avoidance): void {
+    const taskId = this.role.taskIds[Math.floor(this.random() * this.role.taskIds.length)];
+    this.obstacles.push({
+      id: this.nextObstacleId,
+      taskId,
+      lane,
+      z,
+      avoidance,
+      resolved: false,
+    });
+    this.nextObstacleId += 1;
+  }
+
+  private spawnCoinRow(z: number): void {
+    const lane = LANES[Math.floor(this.random() * LANES.length)];
+    const count = 3 + Math.floor(this.random() * 3);
+    for (let index = 0; index < count; index += 1) {
+      this.coins.push({
+        id: this.nextCoinId,
+        lane,
+        z: z - index * 2.2,
+        collected: false,
+      });
+      this.nextCoinId += 1;
+    }
+  }
+
+  private random(): number {
+    let value = this.seed;
+    value ^= value << 13;
+    value ^= value >>> 17;
+    value ^= value << 5;
+    this.seed = value >>> 0;
+    return this.seed / 4294967296;
+  }
+}
