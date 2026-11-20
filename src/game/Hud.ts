@@ -1,5 +1,6 @@
 import { BEST_SCORE_KEY } from './config';
 import { ROLES, TASKS } from './content';
+import { createRolePreview, type RolePreview } from './models';
 import type { RoleDefinition, SimulationSnapshot } from './types';
 
 interface HudCallbacks {
@@ -26,6 +27,7 @@ export class Hud {
   private selectedRole: RoleDefinition;
   private callbacks: HudCallbacks;
   private bestScore = 0;
+  private rolePreviews: RolePreview[] = [];
   private events = new AbortController();
 
   constructor(root: HTMLElement, callbacks: HudCallbacks) {
@@ -117,6 +119,7 @@ export class Hud {
   }
 
   dispose(): void {
+    this.rolePreviews.forEach((preview) => preview.dispose());
     this.events.abort();
   }
 
@@ -131,8 +134,23 @@ export class Hud {
       button.style.setProperty('--role-color', `#${role.primaryColor.toString(16).padStart(6, '0')}`);
       button.style.setProperty('--role-accent', `#${role.accentColor.toString(16).padStart(6, '0')}`);
       const tasks = role.id === 'secret' ? '??? · ??? · ???' : role.taskIds.map((taskId) => TASKS[taskId].shortTitle.toLowerCase()).join(' · ');
-      const swatch = role.id === 'secret' ? '<span class="role-swatch role-secret" aria-hidden="true">?</span>' : '<span class="role-swatch" aria-hidden="true"></span>';
-      button.innerHTML = `${swatch}<span class="role-name">${role.name}</span><span class="role-tasks">${tasks}</span>`;
+      if (role.id === 'sidorov' || role.id === 'tikhonova') {
+        const preview = createRolePreview(role);
+        preview.canvas.className = 'role-preview';
+        preview.canvas.setAttribute('aria-hidden', 'true');
+        button.append(preview.canvas);
+        this.rolePreviews.push(preview);
+      } else {
+        const swatch = role.id === 'secret' ? '<span class="role-swatch role-secret" aria-hidden="true">?</span>' : '<span class="role-swatch" aria-hidden="true"></span>';
+        button.innerHTML = swatch;
+      }
+      const name = document.createElement('span');
+      name.className = 'role-name';
+      name.textContent = role.name;
+      const taskList = document.createElement('span');
+      taskList.className = 'role-tasks';
+      taskList.textContent = tasks;
+      button.append(name, taskList);
       button.addEventListener('click', () => {
         this.selectedRole = role;
         this.roleList.querySelectorAll<HTMLButtonElement>('.role-card').forEach((card) => {

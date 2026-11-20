@@ -191,6 +191,15 @@ h1 span,
   line-height: 1;
 }
 
+.role-preview {
+  display: block;
+  width: 100%;
+  max-width: 110px;
+  height: auto;
+  margin: -6px auto 4px;
+  image-rendering: auto;
+}
+
 .role-name {
   display: block;
   min-height: 2.4em;
