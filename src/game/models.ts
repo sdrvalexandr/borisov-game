@@ -68,20 +68,21 @@ function labelMaterial(text: string): THREE.MeshBasicMaterial {
   canvas.height = 96;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D недоступен');
-  context.imageSmoothingEnabled = false;
+  context.imageSmoothingEnabled = true;
   context.fillStyle = '#171c2c';
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.strokeStyle = '#ffd166';
   context.lineWidth = 6;
   context.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
   context.fillStyle = '#f7f2df';
-  context.font = 'bold 42px monospace';
+  const fontSize = text.length > 20 ? 28 : text.length > 14 ? 34 : 42;
+  context.font = `bold ${fontSize}px Arial, sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
   context.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
   const texture = new THREE.CanvasTexture(canvas);
-  texture.magFilter = THREE.NearestFilter;
-  texture.minFilter = THREE.NearestFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearFilter;
   texture.colorSpace = THREE.SRGBColorSpace;
   result = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false });
   labelMaterials.set(text, result);
@@ -98,14 +99,15 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
-  const primary = isBoss ? 0x3b2535 : role.primaryColor;
+  const primary = isBoss ? 0x3b2535 : role.id === 'sidorov' ? 0x6b7280 : role.id === 'tikhonova' ? 0xf7f2df : role.primaryColor;
   const accent = isBoss ? 0xff6b6b : role.accentColor;
   const skin = isBoss ? 0xd6a077 : 0xe6b58c;
   const dark = 0x202435;
+  const hair = role.id === 'sidorov' ? 0x1f1a1a : role.id === 'tikhonova' ? 0xa89070 : 0x3a2b2b;
 
   addBox(body, 0.92, 1.05, 0.54, primary, 0, 1.48, 0);
   addBox(body, 0.78, 0.72, 0.72, skin, 0, 2.36, 0);
-  addBox(body, 0.84, 0.2, 0.78, isBoss ? 0x6b6570 : 0x3a2b2b, 0, 2.77, -0.02);
+  addBox(body, 0.84, 0.2, 0.78, isBoss ? 0x6b6570 : hair, 0, 2.77, -0.02);
   addBox(body, 0.11, 0.09, 0.04, dark, -0.18, 2.4, -0.375);
   addBox(body, 0.11, 0.09, 0.04, dark, 0.18, 2.4, -0.375);
 
@@ -141,11 +143,19 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
     addBox(body, 0.14, 0.72, 0.04, accent, 0, 1.53, -0.29);
     addBox(body, 0.72, 0.9, 0.12, 0xc28b45, 0.83, 1.03, 0);
     body.scale.setScalar(1.12);
+  } else if (role.id === 'sidorov') {
+    createSidorovDetails(body, hair, dark);
+    addLabel(group, role.name, 3.35, 0, 2.6);
+  } else if (role.id === 'tikhonova') {
+    createTikhonovaDetails(body, hair, dark);
+    createStroller(group);
+    addLabel(group, role.name, 3.35, 0, 2.6);
   } else {
     addBox(body, 0.62, 0.78, 0.2, 0x263043, 0, 1.45, 0.38);
     addBox(body, 0.14, 0.55, 0.2, accent, -0.48, 2.38, 0);
     addBox(body, 0.14, 0.55, 0.2, accent, 0.48, 2.38, 0);
     addBox(body, 0.88, 0.1, 0.15, accent, 0, 2.78, 0);
+    addLabel(group, role.id === 'secret' ? 'Александр Борисов (начальник)' : role.name, 3.35, 0, 2.6);
   }
 
   return {
@@ -163,6 +173,117 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
       shadow.scale.setScalar(airborne ? 0.72 : 1);
     },
   };
+}
+
+function createTikhonovaDetails(body: THREE.Group, hair: number, dark: number): void {
+  addBox(body, 0.86, 0.16, 0.8, hair, 0, 2.82, -0.02);
+  addBox(body, 0.82, 0.5, 0.12, hair, 0, 2.5, 0.34);
+  addBox(body, 0.2, 0.95, 0.2, hair, -0.42, 2.05, 0.05);
+  addBox(body, 0.2, 0.95, 0.2, hair, 0.42, 2.05, 0.05);
+  addBox(body, 0.24, 0.55, 0.16, hair, -0.36, 1.65, 0.1);
+  addBox(body, 0.24, 0.55, 0.16, hair, 0.36, 1.65, 0.1);
+  addBox(body, 0.2, 0.05, 0.04, dark, -0.18, 2.5, -0.375);
+  addBox(body, 0.2, 0.05, 0.04, dark, 0.18, 2.5, -0.375);
+  addBox(body, 0.92, 0.14, 0.56, 0xe8e0d0, 0, 1.98, 0);
+}
+
+function createStroller(parent: THREE.Group): void {
+  const stroller = new THREE.Group();
+  stroller.position.set(0.95, 0, -0.35);
+  stroller.rotation.y = -0.2;
+  parent.add(stroller);
+
+  const frame = 0x566078;
+  const fabric = 0xd89bb0;
+  const skin = 0xe6b58c;
+  const hair = 0x6b4a3a;
+
+  addBox(stroller, 0.72, 0.28, 0.95, fabric, 0, 0.72, 0);
+  addBox(stroller, 0.72, 0.1, 0.95, 0xf0e6dd, 0, 0.9, 0);
+  addBox(stroller, 0.76, 0.08, 0.55, fabric, 0, 1.12, -0.18);
+  addBox(stroller, 0.08, 0.42, 0.08, frame, -0.3, 0.42, -0.32);
+  addBox(stroller, 0.08, 0.42, 0.08, frame, 0.3, 0.42, -0.32);
+  addBox(stroller, 0.08, 0.42, 0.08, frame, -0.3, 0.42, 0.32);
+  addBox(stroller, 0.08, 0.42, 0.08, frame, 0.3, 0.42, 0.32);
+  addBox(stroller, 0.68, 0.06, 0.08, frame, 0, 1.18, 0.42);
+
+  const wheelPositions = [
+    [-0.32, 0.14, -0.36],
+    [0.32, 0.14, -0.36],
+    [-0.32, 0.14, 0.36],
+    [0.32, 0.14, 0.36],
+  ];
+  for (const [x, y, z] of wheelPositions) {
+    const wheel = cylinder(0.14, 0.14, 0.08, 0x202435, 8);
+    wheel.rotation.z = Math.PI / 2;
+    wheel.position.set(x, y, z);
+    stroller.add(wheel);
+  }
+
+  const baby = new THREE.Group();
+  baby.position.set(0, 0.95, -0.05);
+  stroller.add(baby);
+  addBox(baby, 0.34, 0.2, 0.34, skin, 0, 0.16, 0);
+  addBox(baby, 0.36, 0.1, 0.36, hair, 0, 0.3, 0);
+  addBox(baby, 0.1, 0.06, 0.04, 0x202435, -0.09, 0.17, -0.18);
+  addBox(baby, 0.1, 0.06, 0.04, 0x202435, 0.09, 0.17, -0.18);
+  addBox(baby, 0.38, 0.16, 0.4, 0xf7f2df, 0, -0.04, 0);
+}
+
+export interface RolePreview {
+  canvas: HTMLCanvasElement;
+  dispose: () => void;
+}
+
+export function createRolePreview(role: RoleDefinition): RolePreview {
+  const canvas = document.createElement('canvas');
+  canvas.width = 180;
+  canvas.height = 180;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setSize(180, 180, false);
+  renderer.setPixelRatio(2);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xfff3d6, 0x41536a, 2.1));
+  const sunlight = new THREE.DirectionalLight(0xffe4b5, 2.4);
+  sunlight.position.set(-4, 8, 5);
+  scene.add(sunlight);
+  const actor = createActor(role);
+  actor.group.position.set(0, -1.35, 0);
+  scene.add(actor.group);
+  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
+  camera.position.set(0, 1.8, 7.2);
+  camera.lookAt(0, 0.35, 0);
+  renderer.render(scene, camera);
+  return {
+    canvas,
+    dispose: () => {
+      renderer.dispose();
+    },
+  };
+}
+
+function createSidorovDetails(body: THREE.Group, hair: number, dark: number): void {
+  const beard = 0x8a8078;
+
+  addBox(body, 0.86, 0.16, 0.8, hair, 0, 2.82, -0.02);
+  addBox(body, 0.82, 0.12, 0.12, hair, 0, 2.68, -0.36);
+  addBox(body, 0.18, 0.16, 0.1, hair, -0.28, 2.66, -0.36);
+  addBox(body, 0.14, 0.2, 0.1, hair, -0.08, 2.64, -0.36);
+  addBox(body, 0.16, 0.14, 0.1, hair, 0.16, 2.67, -0.36);
+  addBox(body, 0.12, 0.18, 0.1, hair, 0.32, 2.65, -0.36);
+
+  addBox(body, 0.2, 0.05, 0.04, dark, -0.18, 2.5, -0.375);
+  addBox(body, 0.2, 0.05, 0.04, dark, 0.18, 2.5, -0.375);
+
+  addBox(body, 0.58, 0.18, 0.06, beard, 0, 2.12, -0.34);
+  addBox(body, 0.42, 0.12, 0.06, beard, 0, 2.0, -0.3);
+  addBox(body, 0.16, 0.08, 0.04, beard, 0, 2.2, -0.38);
+
+  addBox(body, 0.16, 0.24, 0.12, 0xe6b58c, -0.43, 2.32, 0);
+  addBox(body, 0.16, 0.24, 0.12, 0xe6b58c, 0.43, 2.32, 0);
+
+  addBox(body, 0.92, 0.14, 0.56, 0x4b5563, 0, 1.98, 0);
 }
 
 function createPresentation(group: THREE.Group): void {
