@@ -1,5 +1,6 @@
-import { BEST_SCORE_KEY } from './config';
+import { BEST_SCORE_KEY, PLAYER_NAME_KEY } from './config';
 import { ROLES, TASKS } from './content';
+import { fetchLeaderboard, submitScore } from './leaderboard';
 import { createRolePreview, type RolePreview } from './models';
 import type { RoleDefinition, SimulationSnapshot } from './types';
 
@@ -24,9 +25,18 @@ export class Hud {
   private coinValue: HTMLElement;
   private coinsEarned: HTMLElement;
   private soundButton: HTMLButtonElement;
+  private scoreForm: HTMLFormElement;
+  private nameInput: HTMLInputElement;
+  private saveButton: HTMLButtonElement;
+  private rankNote: HTMLElement;
+  private leaderboardDialog: HTMLDialogElement;
+  private leaderboardList: HTMLElement;
+  private leaderboardEmpty: HTMLElement;
+  private leaderboardError: HTMLElement;
   private selectedRole: RoleDefinition;
   private callbacks: HudCallbacks;
   private bestScore = 0;
+  private pendingScore = 0;
   private rolePreviews: RolePreview[] = [];
   private events = new AbortController();
 
@@ -46,13 +56,33 @@ export class Hud {
     this.coinValue = this.get(root, '#coin-value');
     this.coinsEarned = this.get(root, '#coins-earned');
     this.soundButton = this.getButton(root, '#sound-button');
+    this.scoreForm = this.getForm(root, '#score-form');
+    this.nameInput = this.getInput(root, '#player-name');
+    this.saveButton = this.getButton(root, '#save-score-button');
+    this.rankNote = this.get(root, '#leaderboard-rank');
+    this.leaderboardDialog = this.getDialog(root, '#leaderboard-dialog');
+    this.leaderboardList = this.get(root, '#leaderboard-list');
+    this.leaderboardEmpty = this.get(root, '#leaderboard-empty');
+    this.leaderboardError = this.get(root, '#leaderboard-error');
     this.selectedRole = ROLES[0];
     this.callbacks = callbacks;
     this.bestScore = this.readBestScore();
+    this.nameInput.value = this.readName();
     this.setText(this.best, this.bestScore.toString());
     this.renderRoles();
     this.getButton(root, '#start-button').addEventListener('click', () => {
+      this.closeLeaderboard();
       this.callbacks.onStart(this.selectedRole);
+    }, { signal: this.events.signal });
+    this.getButton(root, '#leaderboard-button').addEventListener('click', () => {
+      void this.openLeaderboard();
+    }, { signal: this.events.signal });
+    this.getButton(root, '#leaderboard-close').addEventListener('click', () => {
+      this.closeLeaderboard();
+    }, { signal: this.events.signal });
+    this.scoreForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      void this.saveScore();
     }, { signal: this.events.signal });
   }
 
@@ -63,6 +93,7 @@ export class Hud {
   }
 
   showRunning(): void {
+    this.closeLeaderboard();
     this.menu.hidden = true;
     this.hud.hidden = false;
     this.gameOver.hidden = true;
@@ -81,6 +112,10 @@ export class Hud {
     this.setText(this.best, this.bestScore.toString());
     this.setText(this.finalScore, score.toString());
     this.setText(this.finalBest, this.bestScore.toString());
+    this.pendingScore = score;
+    this.saveButton.disabled = false;
+    this.rankNote.hidden = true;
+    this.rankNote.textContent = '';
     if (salaryBonus) {
       this.coinsEarned.textContent = `Отдел паспортизации заработал ${coinCount} монет`;
       this.coinsEarned.hidden = false;
@@ -162,6 +197,71 @@ export class Hud {
     }
   }
 
+  private async openLeaderboard(): Promise<void> {
+    this.leaderboardList.replaceChildren();
+    this.leaderboardEmpty.hidden = true;
+    this.leaderboardError.hidden = true;
+    if (!this.leaderboardDialog.open) this.leaderboardDialog.showModal();
+    try {
+      const entries = await fetchLeaderboard();
+      if (entries.length === 0) {
+        this.leaderboardEmpty.hidden = false;
+        return;
+      }
+      for (const entry of entries) {
+        const item = document.createElement('li');
+        const rank = document.createElement('span');
+        rank.textContent = String(entry.rank);
+        const name = document.createElement('span');
+        name.textContent = entry.name;
+        const score = document.createElement('span');
+        score.textContent = String(entry.score);
+        item.append(rank, name, score);
+        this.leaderboardList.append(item);
+      }
+    } catch {
+      this.leaderboardError.hidden = false;
+      this.leaderboardError.textContent = 'Не удалось загрузить таблицу.';
+    }
+  }
+
+  private async saveScore(): Promise<void> {
+    const name = this.nameInput.value.trim();
+    if (!name) return;
+    this.saveButton.disabled = true;
+    try {
+      const result = await submitScore(name, this.pendingScore);
+      try {
+        localStorage.setItem(PLAYER_NAME_KEY, result.name);
+      } catch {
+        // Имя останется в поле до перезагрузки.
+      }
+      this.nameInput.value = result.name;
+      this.rankNote.hidden = false;
+      this.rankNote.textContent = result.improved
+        ? `Место ${result.rank}. Рекорд ${result.score} записан.`
+        : `Этот забег ниже рекорда ${result.score}. Ваше место: ${result.rank}.`;
+      this.announce(this.rankNote.textContent);
+    } catch (error) {
+      this.rankNote.hidden = false;
+      this.rankNote.textContent = error instanceof Error ? error.message : 'Не удалось записать результат.';
+    } finally {
+      this.saveButton.disabled = false;
+    }
+  }
+
+  private closeLeaderboard(): void {
+    if (this.leaderboardDialog.open) this.leaderboardDialog.close();
+  }
+
+  private readName(): string {
+    try {
+      return localStorage.getItem(PLAYER_NAME_KEY) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
   private readBestScore(): number {
     try {
       const value = Number.parseInt(localStorage.getItem(BEST_SCORE_KEY) ?? '0', 10);
@@ -184,6 +284,24 @@ export class Hud {
   private getButton(root: HTMLElement, selector: string): HTMLButtonElement {
     const element = root.querySelector<HTMLButtonElement>(selector);
     if (!element) throw new Error(`Не найдена кнопка ${selector}`);
+    return element;
+  }
+
+  private getForm(root: HTMLElement, selector: string): HTMLFormElement {
+    const element = root.querySelector<HTMLFormElement>(selector);
+    if (!element) throw new Error(`Не найдена форма ${selector}`);
+    return element;
+  }
+
+  private getInput(root: HTMLElement, selector: string): HTMLInputElement {
+    const element = root.querySelector<HTMLInputElement>(selector);
+    if (!element) throw new Error(`Не найдено поле ${selector}`);
+    return element;
+  }
+
+  private getDialog(root: HTMLElement, selector: string): HTMLDialogElement {
+    const element = root.querySelector<HTMLDialogElement>(selector);
+    if (!element) throw new Error(`Не найден диалог ${selector}`);
     return element;
   }
 }

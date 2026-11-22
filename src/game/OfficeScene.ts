@@ -31,8 +31,8 @@ export class OfficeScene {
     const container = root.querySelector<HTMLElement>('#game-canvas');
     if (!container) throw new Error('Не найден контейнер игровой сцены');
     this.container = container;
-    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-    this.renderer.setPixelRatio(1);
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.container.append(this.renderer.domElement);
     this.renderer.domElement.addEventListener('webglcontextlost', (event) => {
@@ -59,7 +59,7 @@ export class OfficeScene {
     this.player.group.position.set(0, 0, PLAYER_Z);
     this.scene.add(this.player.group);
     this.boss = createActor(role, true);
-    this.boss.group.position.set(2.8, 0, 5.4);
+    this.boss.group.position.set(1.55, 0, 3.4);
     this.scene.add(this.boss.group);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.container);
@@ -82,7 +82,7 @@ export class OfficeScene {
     for (const id of [...this.obstacles.keys()]) this.releaseObstacle(id);
     for (const id of [...this.coins.keys()]) this.releaseCoin(id);
     this.player.group.position.set(0, 0, PLAYER_Z);
-    this.boss.group.position.set(2.8, 0, 5.4);
+    this.boss.group.position.set(1.55, 0, 3.4);
   }
 
   render(snapshot: SimulationSnapshot, dt: number, animate = true): void {
@@ -100,9 +100,12 @@ export class OfficeScene {
     this.player.group.position.y = THREE.MathUtils.damp(this.player.group.position.y, snapshot.player.y, 20, dt);
     this.player.update(this.elapsed, animate, snapshot.player.sliding, snapshot.player.y > 0.05);
 
-    const bossZ = snapshot.bossDistance === 3 ? 5.4 : snapshot.bossDistance === 2 ? 4.6 : snapshot.bossDistance === 1 ? 3.8 : 2.6;
+    const portrait = this.camera.aspect < 0.9;
+    const bossZBase = snapshot.bossDistance === 3 ? 5.4 : snapshot.bossDistance === 2 ? 4.6 : snapshot.bossDistance === 1 ? 3.8 : 2.6;
+    const bossZ = portrait ? bossZBase - 2.1 : bossZBase;
+    this.camera.position.z = portrait ? 11.2 : CAMERA_Z;
     this.boss.group.position.z = THREE.MathUtils.damp(this.boss.group.position.z, bossZ, 5, dt);
-    this.boss.group.position.x = THREE.MathUtils.damp(this.boss.group.position.x, 3.4, 3, dt);
+    this.boss.group.position.x = THREE.MathUtils.damp(this.boss.group.position.x, this.bossScreenX(bossZ), 3, dt);
     this.boss.update(this.elapsed + 0.3, animate, false, false);
 
     const activeIds = new Set<number>();
@@ -151,8 +154,8 @@ export class OfficeScene {
     }
 
     const bob = this.reducedMotion || !animate ? 0 : Math.sin(this.elapsed * 7) * 0.025;
-    this.camera.position.y = 4.35 + bob;
-    this.camera.lookAt(this.player.group.position.x * 0.08, 1.1, -9);
+    this.camera.position.y = (portrait ? 5.35 : 4.35) + bob;
+    this.camera.lookAt(this.player.group.position.x * 0.08, 1.15, -9);
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -183,15 +186,26 @@ export class OfficeScene {
     this.coins.delete(id);
   }
 
+  private bossScreenX(bossZ: number): number {
+    const depth = Math.max(2.4, this.camera.position.z - bossZ);
+    const halfWidth = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * this.camera.aspect * depth;
+    return Math.min(2.15, Math.max(0.85, halfWidth - 1.25));
+  }
+
   private resize(): void {
     const { clientWidth, clientHeight } = this.container;
     if (clientWidth === 0 || clientHeight === 0) return;
-    const internalHeight = clientWidth < 768 ? 360 : 270;
-    const internalWidth = Math.max(1, Math.round(internalHeight * clientWidth / clientHeight));
-    this.renderer.setSize(internalWidth, internalHeight, false);
-    this.renderer.domElement.style.width = '100%';
-    this.renderer.domElement.style.height = '100%';
-    this.camera.aspect = clientWidth / clientHeight;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    this.renderer.setSize(clientWidth, clientHeight, false);
+    const aspect = clientWidth / clientHeight;
+    this.camera.aspect = aspect;
+    const landscapeFov = 58;
+    const referenceAspect = 16 / 9;
+    const horizontal = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(landscapeFov) / 2) * referenceAspect);
+    const fittedFov = aspect < referenceAspect
+      ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(horizontal / 2) / aspect))
+      : landscapeFov;
+    this.camera.fov = Math.min(fittedFov, 94);
     this.camera.updateProjectionMatrix();
   }
 }

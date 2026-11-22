@@ -64,33 +64,37 @@ function labelMaterial(text: string): THREE.MeshBasicMaterial {
   let result = labelMaterials.get(text);
   if (result) return result;
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 96;
+  canvas.width = 1024;
+  canvas.height = 192;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D недоступен');
   context.imageSmoothingEnabled = true;
   context.fillStyle = '#171c2c';
   context.fillRect(0, 0, canvas.width, canvas.height);
   context.strokeStyle = '#ffd166';
-  context.lineWidth = 6;
-  context.strokeRect(3, 3, canvas.width - 6, canvas.height - 6);
+  context.lineWidth = 10;
+  context.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
   context.fillStyle = '#f7f2df';
-  const fontSize = text.length > 20 ? 28 : text.length > 14 ? 34 : 42;
-  context.font = `bold ${fontSize}px Arial, sans-serif`;
+  const fontSize = text.length > 18 ? 64 : text.length > 12 ? 78 : 92;
+  context.font = `700 ${fontSize}px system-ui, sans-serif`;
   context.textAlign = 'center';
   context.textBaseline = 'middle';
-  context.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+  context.fillText(text, canvas.width / 2, canvas.height / 2 + 4);
   const texture = new THREE.CanvasTexture(canvas);
+  texture.anisotropy = 8;
   texture.magFilter = THREE.LinearFilter;
-  texture.minFilter = THREE.LinearFilter;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.generateMipmaps = true;
   texture.colorSpace = THREE.SRGBColorSpace;
   result = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false });
   labelMaterials.set(text, result);
   return result;
 }
 
-function addLabel(parent: THREE.Group, text: string, y: number, z: number, width = 2.3): void {
-  const label = new THREE.Mesh(planeGeometry(width, 0.46), labelMaterial(text));
+function addLabel(parent: THREE.Group, text: string, y: number, z: number): void {
+  const width = Math.min(4.6, Math.max(2.6, text.length * 0.22));
+  const height = width * (192 / 1024);
+  const label = new THREE.Mesh(planeGeometry(width, height), labelMaterial(text));
   label.position.set(0, y, z);
   parent.add(label);
 }
@@ -145,17 +149,17 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
     body.scale.setScalar(1.12);
   } else if (role.id === 'sidorov') {
     createSidorovDetails(body, hair, dark);
-    addLabel(group, role.name, 3.35, 0, 2.6);
+    addLabel(group, role.name, 3.45, 0);
   } else if (role.id === 'tikhonova') {
     createTikhonovaDetails(body, hair, dark);
     createStroller(group);
-    addLabel(group, role.name, 3.35, 0, 2.6);
+    addLabel(group, role.name, 3.45, 0);
   } else {
     addBox(body, 0.62, 0.78, 0.2, 0x263043, 0, 1.45, 0.38);
     addBox(body, 0.14, 0.55, 0.2, accent, -0.48, 2.38, 0);
     addBox(body, 0.14, 0.55, 0.2, accent, 0.48, 2.38, 0);
     addBox(body, 0.88, 0.1, 0.15, accent, 0, 2.78, 0);
-    addLabel(group, role.id === 'secret' ? 'Александр Борисов (начальник)' : role.name, 3.35, 0, 2.6);
+    addLabel(group, role.id === 'secret' ? 'Александр Борисов' : role.name, 3.45, 0);
   }
 
   return {

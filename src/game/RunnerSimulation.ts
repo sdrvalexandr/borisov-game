@@ -2,7 +2,11 @@ import {
   BOSS_RECOVERY_SECONDS,
   MAX_SPEED,
   PLAYER_Z,
+  PRESSURE_DISTANCE,
   SLIDE_DURATION,
+  SPAWN_GAP_END,
+  SPAWN_GAP_START,
+  SPEED_DISTANCE_SCALE,
   START_SPEED,
 } from './config';
 import type {
@@ -57,15 +61,15 @@ export class RunnerSimulation {
     this.verticalVelocity = 0;
     this.slideTime = 0;
     this.cleanRunTime = 0;
-    this.spawnCountdown = 25;
+    this.spawnCountdown = SPAWN_GAP_START;
     this.coinSpawnCountdown = 12;
     this.previousSafeLane = 1;
     this.nextObstacleId = 1;
     this.nextCoinId = 1;
     this.seed = 0x9e3779b9;
-    this.spawnRow(-22);
-    this.spawnRow(-47);
-    this.spawnRow(-72);
+    this.spawnRow(-SPAWN_GAP_START);
+    this.spawnRow(-SPAWN_GAP_START * 2);
+    this.spawnRow(-SPAWN_GAP_START * 3);
   }
 
   dispatch(action: InputAction): void {
@@ -85,7 +89,7 @@ export class RunnerSimulation {
   update(dt: number): StepResult {
     if (dt <= 0) return { kind: 'none' };
     this.distance += this.speed * dt;
-    this.speed = Math.min(MAX_SPEED, START_SPEED + this.distance / 250);
+    this.speed = Math.min(MAX_SPEED, START_SPEED + this.distance / SPEED_DISTANCE_SCALE);
     const travel = this.speed * dt;
 
     if (this.player.y > 0 || this.verticalVelocity > 0) {
@@ -103,8 +107,9 @@ export class RunnerSimulation {
     for (const coin of this.coins) coin.z += travel;
     this.spawnCountdown -= travel;
     while (this.spawnCountdown <= 0) {
-      this.spawnRow(-72);
-      this.spawnCountdown += Math.max(22, 30 - this.speed * 0.25);
+      const spacing = this.rowSpacing();
+      this.spawnRow(-78 + this.spawnCountdown);
+      this.spawnCountdown += spacing;
     }
     if (this.role.id === 'strunnikova') {
       this.coinSpawnCountdown -= travel;
@@ -174,18 +179,31 @@ export class RunnerSimulation {
     this.cleanRunTime = 0;
   }
 
+  private pressure(): number {
+    return Math.min(1, this.distance / PRESSURE_DISTANCE);
+  }
+
+  private rowSpacing(): number {
+    return SPAWN_GAP_START - this.pressure() * (SPAWN_GAP_START - SPAWN_GAP_END);
+  }
+
   private spawnRow(z: number): void {
+    const pressure = this.pressure();
     const safeLane = this.nextSafeLane();
     const otherLanes = LANES.filter((lane) => lane !== safeLane);
-    const pattern = Math.floor(this.random() * 3);
-    if (pattern === 0) {
-      const lane = otherLanes[Math.floor(this.random() * otherLanes.length)];
+    const roll = this.random();
+    if (roll < 0.72 - pressure * 0.42) {
+      const lane = otherLanes[Math.floor(this.random() * otherLanes.length)] ?? safeLane;
       const avoidance: Avoidance = this.random() < 0.34 ? 'jump' : this.random() < 0.67 ? 'slide' : 'lane';
       this.addObstacle(lane, z, avoidance);
-    } else if (pattern === 1) {
+    } else if (roll < 0.9 - pressure * 0.08) {
       for (const lane of otherLanes) this.addObstacle(lane, z, 'lane');
     } else {
       this.addObstacle(safeLane, z, this.random() < 0.5 ? 'jump' : 'slide');
+      if (pressure > 0.35) {
+        const lane = otherLanes[Math.floor(this.random() * otherLanes.length)];
+        if (lane !== undefined) this.addObstacle(lane, z, 'lane');
+      }
     }
     this.previousSafeLane = safeLane;
   }

@@ -19,6 +19,7 @@
           <h2 class="section-title">Выбери своего специалиста</h2>
           <div id="role-list" class="role-grid" aria-label="Персонажи"></div>
           <button id="start-button" class="primary-button" type="button">Начать забег <span aria-hidden="true">→</span></button>
+          <button id="leaderboard-button" class="text-button" type="button">Таблица рекордов</button>
           <div class="control-hints" aria-label="Управление">
             <span><kbd>←</kbd><kbd>→</kbd> дорожка</span>
             <span><kbd>↑</kbd> прыжок</span>
@@ -71,6 +72,15 @@
         <p id="task-feedback" class="task-feedback" aria-live="polite"></p>
       </dialog>
 
+      <dialog id="leaderboard-dialog" aria-labelledby="leaderboard-title">
+        <p class="eyebrow">ОТДЕЛ ПАСПОРТИЗАЦИИ</p>
+        <h2 id="leaderboard-title">Таблица рекордов</h2>
+        <ol id="leaderboard-list" class="leaderboard-list"></ol>
+        <p id="leaderboard-empty" hidden>Пока никто не пробежал.</p>
+        <p id="leaderboard-error" class="dialog-note" hidden></p>
+        <button id="leaderboard-close" class="primary-button" type="button">Закрыть</button>
+      </dialog>
+
       <dialog id="pause-dialog" aria-labelledby="pause-title">
         <p class="eyebrow">ПЕРЕРЫВ</p>
         <h2 id="pause-title">Забег на паузе</h2>
@@ -92,6 +102,12 @@
             <div><span>Счёт</span><strong id="final-score">0</strong></div>
             <div><span>Рекорд</span><strong id="final-best">0</strong></div>
           </div>
+          <form id="score-form" class="score-form">
+            <label for="player-name">Имя в таблице рекордов</label>
+            <input id="player-name" name="name" maxlength="20" autocomplete="nickname" required />
+            <button id="save-score-button" class="secondary-button" type="submit">Записать результат</button>
+          </form>
+          <p id="leaderboard-rank" class="leaderboard-rank" hidden></p>
           <button id="retry-button" class="primary-button" type="button">Ещё раз <span aria-hidden="true">↻</span></button>
           <button id="change-role-button" class="text-button" type="button">Сменить героя</button>
         </div>
