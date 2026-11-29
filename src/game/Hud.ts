@@ -169,7 +169,7 @@ export class Hud {
       button.style.setProperty('--role-color', `#${role.primaryColor.toString(16).padStart(6, '0')}`);
       button.style.setProperty('--role-accent', `#${role.accentColor.toString(16).padStart(6, '0')}`);
       const tasks = role.id === 'secret' ? '??? · ??? · ???' : role.taskIds.map((taskId) => TASKS[taskId].shortTitle.toLowerCase()).join(' · ');
-      if (role.id === 'sidorov' || role.id === 'tikhonova') {
+      if (role.id !== 'secret') {
         const preview = createRolePreview(role);
         preview.canvas.className = 'role-preview';
         preview.canvas.setAttribute('aria-hidden', 'true');

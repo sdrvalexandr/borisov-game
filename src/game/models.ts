@@ -103,17 +103,19 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
-  const primary = isBoss ? 0x3b2535 : role.id === 'sidorov' ? 0x6b7280 : role.id === 'tikhonova' ? 0xf7f2df : role.primaryColor;
+  const primary = isBoss ? 0x3b2535 : role.id === 'sidorov' || role.id === 'skachkov' ? 0x6b7280 : role.id === 'tikhonova' ? 0xf7f2df : role.id === 'strunnikova' ? 0x1a1a1a : role.id === 'samsonov' ? 0x1e3a5a : role.primaryColor;
   const accent = isBoss ? 0xff6b6b : role.accentColor;
   const skin = isBoss ? 0xd6a077 : 0xe6b58c;
   const dark = 0x202435;
-  const hair = role.id === 'sidorov' ? 0x1f1a1a : role.id === 'tikhonova' ? 0xa89070 : 0x3a2b2b;
+  const hair = role.id === 'sidorov' ? 0x1f1a1a : role.id === 'skachkov' ? 0xd4b48a : role.id === 'tikhonova' ? 0xa89070 : role.id === 'strunnikova' ? 0x3a2b2b : role.id === 'samsonov' ? 0x8a5a3a : 0x3a2b2b;
 
   addBox(body, 0.92, 1.05, 0.54, primary, 0, 1.48, 0);
   addBox(body, 0.78, 0.72, 0.72, skin, 0, 2.36, 0);
   addBox(body, 0.84, 0.2, 0.78, isBoss ? 0x6b6570 : hair, 0, 2.77, -0.02);
   addBox(body, 0.11, 0.09, 0.04, dark, -0.18, 2.4, -0.375);
   addBox(body, 0.11, 0.09, 0.04, dark, 0.18, 2.4, -0.375);
+  addBox(body, 0.12, 0.16, 0.08, skin, 0, 2.26, -0.4);
+  addBox(body, 0.2, 0.05, 0.04, 0xb55a5a, 0, 2.12, -0.38);
 
   const leftArm = new THREE.Group();
   const rightArm = new THREE.Group();
@@ -154,6 +156,22 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
     createTikhonovaDetails(body, hair, dark);
     createStroller(group);
     addLabel(group, role.name, 3.45, 0);
+  } else if (role.id === 'stukalov') {
+    createStukalovDetails(body, dark);
+    addLabel(group, role.name, 3.45, 0);
+  } else if (role.id === 'chernyshev') {
+    createChernyshevDetails(body, dark);
+    addLabel(group, role.name, 3.45, 0);
+  } else if (role.id === 'skachkov') {
+    createSidorovDetails(body, hair, dark);
+    addEarrings(body);
+    addLabel(group, role.name, 3.45, 0);
+  } else if (role.id === 'strunnikova') {
+    createStrunnikovaDetails(body, hair, dark);
+    addLabel(group, role.name, 3.45, 0);
+  } else if (role.id === 'samsonov') {
+    createSamsonovDetails(body, hair, dark);
+    addLabel(group, role.name, 3.45, 0);
   } else {
     addBox(body, 0.62, 0.78, 0.2, 0x263043, 0, 1.45, 0.38);
     addBox(body, 0.14, 0.55, 0.2, accent, -0.48, 2.38, 0);
@@ -177,6 +195,111 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
       shadow.scale.setScalar(airborne ? 0.72 : 1);
     },
   };
+}
+
+function createStukalovDetails(body: THREE.Group, dark: number): void {
+  const cap = 0x151515;
+  const beard = 0x4a3a2f;
+  const frame = 0xc9b47a;
+
+  addBox(body, 0.88, 0.22, 0.82, cap, 0, 2.84, -0.02);
+  addBox(body, 0.86, 0.08, 0.32, cap, 0, 2.7, -0.44);
+  addBox(body, 0.18, 0.08, 0.18, cap, 0, 2.96, 0);
+
+  addBox(body, 0.62, 0.3, 0.08, beard, 0, 2.05, -0.39);
+  addBox(body, 0.44, 0.16, 0.08, beard, 0, 1.88, -0.35);
+  addBox(body, 0.18, 0.08, 0.05, beard, 0, 2.22, -0.4);
+  addBox(body, 0.16, 0.18, 0.06, beard, -0.3, 2.14, -0.37);
+  addBox(body, 0.16, 0.18, 0.06, beard, 0.3, 2.14, -0.37);
+
+  const lensGeometry = new THREE.TorusGeometry(0.2, 0.03, 4, 12);
+  const leftLens = new THREE.Mesh(lensGeometry, material(frame));
+  leftLens.position.set(-0.2, 2.4, -0.42);
+  body.add(leftLens);
+  const rightLens = new THREE.Mesh(lensGeometry, material(frame));
+  rightLens.position.set(0.2, 2.4, -0.42);
+  body.add(rightLens);
+  addBox(body, 0.16, 0.03, 0.03, frame, 0, 2.4, -0.42);
+  addBox(body, 0.03, 0.03, 0.16, frame, -0.4, 2.4, -0.34);
+  addBox(body, 0.03, 0.03, 0.16, frame, 0.4, 2.4, -0.34);
+
+  addBox(body, 0.2, 0.05, 0.04, dark, -0.2, 2.56, -0.375);
+  addBox(body, 0.2, 0.05, 0.04, dark, 0.2, 2.56, -0.375);
+}
+
+function createChernyshevDetails(body: THREE.Group, dark: number): void {
+  const hair = 0x2a2420;
+  const beard = 0x4a3a2f;
+  const frame = 0xc9b47a;
+
+  addBox(body, 0.88, 0.18, 0.82, hair, 0, 2.82, -0.02);
+  addBox(body, 0.2, 0.22, 0.2, hair, -0.3, 2.92, -0.1);
+  addBox(body, 0.16, 0.26, 0.16, hair, 0.05, 2.95, 0.05);
+  addBox(body, 0.18, 0.2, 0.18, hair, 0.32, 2.9, -0.05);
+  addBox(body, 0.14, 0.24, 0.14, hair, -0.12, 2.88, -0.28);
+  addBox(body, 0.16, 0.18, 0.16, hair, 0.2, 2.86, -0.25);
+
+  addBox(body, 0.62, 0.3, 0.08, beard, 0, 2.05, -0.39);
+  addBox(body, 0.44, 0.16, 0.08, beard, 0, 1.88, -0.35);
+  addBox(body, 0.18, 0.08, 0.05, beard, 0, 2.22, -0.4);
+  addBox(body, 0.16, 0.18, 0.06, beard, -0.3, 2.14, -0.37);
+  addBox(body, 0.16, 0.18, 0.06, beard, 0.3, 2.14, -0.37);
+
+  const lensGeometry = new THREE.TorusGeometry(0.24, 0.035, 4, 12);
+  const leftLens = new THREE.Mesh(lensGeometry, material(frame));
+  leftLens.position.set(-0.22, 2.4, -0.44);
+  body.add(leftLens);
+  const rightLens = new THREE.Mesh(lensGeometry, material(frame));
+  rightLens.position.set(0.22, 2.4, -0.44);
+  body.add(rightLens);
+  addBox(body, 0.18, 0.03, 0.03, frame, 0, 2.4, -0.44);
+  addBox(body, 0.03, 0.03, 0.18, frame, -0.46, 2.4, -0.34);
+  addBox(body, 0.03, 0.03, 0.18, frame, 0.46, 2.4, -0.34);
+
+  addBox(body, 0.2, 0.05, 0.04, dark, -0.22, 2.56, -0.375);
+  addBox(body, 0.2, 0.05, 0.04, dark, 0.22, 2.56, -0.375);
+}
+
+function createSamsonovDetails(body: THREE.Group, hair: number, dark: number): void {
+  const beard = 0x9a6a4a;
+  const shirt = 0xc5e0e6;
+  const chain = 0xd8d8d8;
+
+  addBox(body, 0.86, 0.16, 0.8, hair, 0, 2.82, -0.02);
+  addBox(body, 0.42, 0.14, 0.12, hair, -0.2, 2.7, -0.36);
+  addBox(body, 0.3, 0.12, 0.1, hair, 0.24, 2.72, -0.34);
+  addBox(body, 0.16, 0.1, 0.1, hair, 0.38, 2.74, -0.3);
+
+  addBox(body, 0.62, 0.3, 0.08, beard, 0, 2.05, -0.39);
+  addBox(body, 0.44, 0.16, 0.08, beard, 0, 1.88, -0.35);
+  addBox(body, 0.18, 0.08, 0.05, beard, 0, 2.22, -0.4);
+  addBox(body, 0.16, 0.18, 0.06, beard, -0.3, 2.14, -0.37);
+  addBox(body, 0.16, 0.18, 0.06, beard, 0.3, 2.14, -0.37);
+
+  addBox(body, 0.2, 0.05, 0.04, dark, -0.18, 2.5, -0.375);
+  addBox(body, 0.2, 0.05, 0.04, dark, 0.18, 2.5, -0.375);
+
+  addBox(body, 0.46, 0.88, 0.06, shirt, 0, 1.48, -0.28);
+  addBox(body, 0.2, 0.16, 0.05, shirt, 0, 1.94, -0.28);
+  addBox(body, 0.04, 0.3, 0.03, chain, 0, 1.68, -0.32);
+  addBox(body, 0.12, 0.04, 0.03, chain, 0, 1.6, -0.32);
+  addBox(body, 0.04, 0.16, 0.03, chain, 0, 1.56, -0.32);
+}
+
+function createStrunnikovaDetails(body: THREE.Group, hair: number, dark: number): void {
+  addBox(body, 0.86, 0.16, 0.8, hair, 0, 2.82, -0.02);
+  addBox(body, 0.82, 0.5, 0.12, hair, 0, 2.5, 0.34);
+  addBox(body, 0.2, 0.95, 0.2, hair, -0.42, 2.05, 0.05);
+  addBox(body, 0.2, 0.95, 0.2, hair, 0.42, 2.05, 0.05);
+  addBox(body, 0.24, 0.55, 0.16, hair, -0.36, 1.65, 0.1);
+  addBox(body, 0.24, 0.55, 0.16, hair, 0.36, 1.65, 0.1);
+  addBox(body, 0.2, 0.05, 0.04, dark, -0.18, 2.5, -0.375);
+  addBox(body, 0.2, 0.05, 0.04, dark, 0.18, 2.5, -0.375);
+
+  addBox(body, 0.3, 0.28, 0.05, 0xe6b58c, 0, 1.88, -0.28);
+
+  addBox(body, 0.12, 0.14, 0.12, 0x151923, -0.25, 0.05, 0.12);
+  addBox(body, 0.12, 0.14, 0.12, 0x151923, 0.25, 0.05, 0.12);
 }
 
 function createTikhonovaDetails(body: THREE.Group, hair: number, dark: number): void {
@@ -241,10 +364,10 @@ export interface RolePreview {
 
 export function createRolePreview(role: RoleDefinition): RolePreview {
   const canvas = document.createElement('canvas');
-  canvas.width = 180;
-  canvas.height = 180;
+  canvas.width = 220;
+  canvas.height = 220;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setSize(180, 180, false);
+  renderer.setSize(220, 220, false);
   renderer.setPixelRatio(2);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const scene = new THREE.Scene();
@@ -253,11 +376,11 @@ export function createRolePreview(role: RoleDefinition): RolePreview {
   sunlight.position.set(-4, 8, 5);
   scene.add(sunlight);
   const actor = createActor(role);
-  actor.group.position.set(0, -1.35, 0);
+  actor.group.position.set(0, -0.85, 0);
   scene.add(actor.group);
-  const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 50);
-  camera.position.set(0, 1.8, 7.2);
-  camera.lookAt(0, 0.35, 0);
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 50);
+  camera.position.set(0, 2.1, 4.4);
+  camera.lookAt(0, 1.25, 0);
   renderer.render(scene, camera);
   return {
     canvas,
@@ -265,6 +388,16 @@ export function createRolePreview(role: RoleDefinition): RolePreview {
       renderer.dispose();
     },
   };
+}
+
+function addEarrings(body: THREE.Group): void {
+  const geometry = new THREE.TorusGeometry(0.06, 0.02, 4, 8);
+  const left = new THREE.Mesh(geometry, material(0xffd166));
+  left.position.set(-0.52, 2.24, 0);
+  body.add(left);
+  const right = new THREE.Mesh(geometry, material(0xffd166));
+  right.position.set(0.52, 2.24, 0);
+  body.add(right);
 }
 
 function createSidorovDetails(body: THREE.Group, hair: number, dark: number): void {
