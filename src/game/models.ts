@@ -105,9 +105,9 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
   group.add(body);
   const primary = isBoss ? 0x3b2535 : role.id === 'sidorov' || role.id === 'skachkov' ? 0x6b7280 : role.id === 'tikhonova' ? 0xf7f2df : role.id === 'strunnikova' ? 0x1a1a1a : role.id === 'samsonov' ? 0x1e3a5a : role.primaryColor;
   const accent = isBoss ? 0xff6b6b : role.accentColor;
-  const skin = isBoss ? 0xd6a077 : 0xe6b58c;
+  const skin = isBoss ? 0xd6a077 : role.skinColor ?? 0xe6b58c;
   const dark = 0x202435;
-  const hair = role.id === 'sidorov' ? 0x1f1a1a : role.id === 'skachkov' ? 0xd4b48a : role.id === 'tikhonova' ? 0xa89070 : role.id === 'strunnikova' ? 0x3a2b2b : role.id === 'samsonov' ? 0x8a5a3a : 0x3a2b2b;
+  const hair = role.id === 'sidorov' ? 0x1f1a1a : role.id === 'skachkov' ? 0xd4b48a : role.id === 'tikhonova' ? 0xa89070 : role.id === 'strunnikova' ? 0x3a2b2b : role.id === 'samsonov' ? 0x8a5a3a : role.hairColor ?? 0x3a2b2b;
 
   addBox(body, 0.92, 1.05, 0.54, primary, 0, 1.48, 0);
   addBox(body, 0.78, 0.72, 0.72, skin, 0, 2.36, 0);

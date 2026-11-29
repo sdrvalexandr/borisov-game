@@ -566,6 +566,74 @@ dialog p:not(.eyebrow) {
   min-width: 0;
 }
 
+.form-field {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 14px;
+  color: #c8cee0;
+  font-family: system-ui, sans-serif;
+  font-size: 0.85rem;
+  text-align: left;
+}
+
+.form-field input[type='text'] {
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 2px solid #566078;
+  background: #171c2c;
+  color: var(--paper);
+  font: inherit;
+}
+
+.form-field input[type='color'] {
+  width: 100%;
+  height: 44px;
+  padding: 2px;
+  border: 2px solid #566078;
+  background: #171c2c;
+  cursor: pointer;
+}
+
+.form-field legend {
+  margin-bottom: 8px;
+  color: var(--yellow);
+  font-weight: 700;
+}
+
+.custom-tasks {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  max-height: 180px;
+  overflow-y: auto;
+  padding: 10px;
+  border: 2px solid #566078;
+  background: #171c2c;
+}
+
+.custom-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  color: var(--paper);
+  font-family: system-ui, sans-serif;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.custom-task input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--yellow);
+}
+
+.custom-colors {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
 #task-content {
   margin-top: 20px;
 }

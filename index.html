@@ -19,6 +19,7 @@
           <h2 class="section-title">Выбери своего специалиста</h2>
           <div id="role-list" class="role-grid" aria-label="Персонажи"></div>
           <button id="start-button" class="primary-button" type="button">Начать забег <span aria-hidden="true">→</span></button>
+          <button id="create-role-button" class="secondary-button" type="button">Создать персонажа</button>
           <button id="leaderboard-button" class="text-button" type="button">Таблица рекордов</button>
           <div class="control-hints" aria-label="Управление">
             <span><kbd>←</kbd><kbd>→</kbd> дорожка</span>
@@ -90,6 +91,40 @@
           <button id="restart-button" class="secondary-button" type="button">Начать заново</button>
           <button id="menu-button" class="text-button" type="button">В меню</button>
         </div>
+      </dialog>
+
+      <dialog id="custom-role-dialog" aria-labelledby="custom-role-title">
+        <p class="eyebrow">НОВЫЙ СОТРУДНИК</p>
+        <h2 id="custom-role-title">Создать персонажа</h2>
+        <form id="custom-role-form" method="dialog">
+          <label class="form-field">
+            <span>Имя</span>
+            <input id="custom-name" name="name" type="text" required maxlength="30" placeholder="Иван Иванов" />
+          </label>
+          <fieldset class="form-field">
+            <legend>Задачи</legend>
+            <div id="custom-tasks" class="custom-tasks"></div>
+          </fieldset>
+          <div class="custom-colors">
+            <label class="form-field">
+              <span>Цвет кожи</span>
+              <input id="custom-skin" name="skin" type="color" value="#e6b58c" />
+            </label>
+            <label class="form-field">
+              <span>Цвет волос</span>
+              <input id="custom-hair" name="hair" type="color" value="#3a2b2b" />
+            </label>
+            <label class="form-field">
+              <span>Цвет одежды</span>
+              <input id="custom-primary" name="primary" type="color" value="#4867d8" />
+            </label>
+          </div>
+          <p id="custom-role-error" class="dialog-note" hidden></p>
+          <div class="dialog-actions">
+            <button id="custom-save" class="primary-button" type="submit">Сохранить</button>
+            <button id="custom-cancel" class="secondary-button" type="button">Отмена</button>
+          </div>
+        </form>
       </dialog>
 
       <section id="game-over-screen" class="screen" aria-labelledby="game-over-title" hidden>

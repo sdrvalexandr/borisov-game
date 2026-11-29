@@ -33,10 +33,15 @@ export class Hud {
   private leaderboardList: HTMLElement;
   private leaderboardEmpty: HTMLElement;
   private leaderboardError: HTMLElement;
+  private customDialog: HTMLDialogElement;
+  private customForm: HTMLFormElement;
+  private customTasks: HTMLElement;
+  private customError: HTMLElement;
   private selectedRole: RoleDefinition;
   private callbacks: HudCallbacks;
   private bestScore = 0;
   private pendingScore = 0;
+  private customRoles: RoleDefinition[] = [];
   private rolePreviews: RolePreview[] = [];
   private events = new AbortController();
 
@@ -64,11 +69,17 @@ export class Hud {
     this.leaderboardList = this.get(root, '#leaderboard-list');
     this.leaderboardEmpty = this.get(root, '#leaderboard-empty');
     this.leaderboardError = this.get(root, '#leaderboard-error');
+    this.customDialog = this.getDialog(root, '#custom-role-dialog');
+    this.customForm = this.getForm(root, '#custom-role-form');
+    this.customTasks = this.get(root, '#custom-tasks');
+    this.customError = this.get(root, '#custom-role-error');
     this.selectedRole = ROLES[0];
     this.callbacks = callbacks;
     this.bestScore = this.readBestScore();
+    this.customRoles = this.readCustomRoles();
     this.nameInput.value = this.readName();
     this.setText(this.best, this.bestScore.toString());
+    this.renderCustomTasks();
     this.renderRoles();
     this.getButton(root, '#start-button').addEventListener('click', () => {
       this.closeLeaderboard();
@@ -83,6 +94,18 @@ export class Hud {
     this.scoreForm.addEventListener('submit', (event) => {
       event.preventDefault();
       void this.saveScore();
+    }, { signal: this.events.signal });
+    this.getButton(root, '#create-role-button').addEventListener('click', () => {
+      this.customError.hidden = true;
+      this.customForm.reset();
+      this.customDialog.showModal();
+    }, { signal: this.events.signal });
+    this.getButton(root, '#custom-cancel').addEventListener('click', () => {
+      this.customDialog.close();
+    }, { signal: this.events.signal });
+    this.customForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      this.saveCustomRole();
     }, { signal: this.events.signal });
   }
 
@@ -160,7 +183,9 @@ export class Hud {
 
   private renderRoles(): void {
     this.roleList.replaceChildren();
-    for (const role of ROLES) {
+    this.rolePreviews.forEach((preview) => preview.dispose());
+    this.rolePreviews = [];
+    for (const role of [...ROLES, ...this.customRoles]) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'role-card';
@@ -194,6 +219,74 @@ export class Hud {
         this.callbacks.onRolePreview(role);
       }, { signal: this.events.signal });
       this.roleList.append(button);
+    }
+  }
+
+  private renderCustomTasks(): void {
+    this.customTasks.replaceChildren();
+    for (const task of Object.values(TASKS)) {
+      const label = document.createElement('label');
+      label.className = 'custom-task';
+      const input = document.createElement('input');
+      input.type = 'checkbox';
+      input.name = 'task';
+      input.value = task.id;
+      const text = document.createElement('span');
+      text.textContent = task.shortTitle;
+      label.append(input, text);
+      this.customTasks.append(label);
+    }
+  }
+
+  private saveCustomRole(): void {
+    const formData = new FormData(this.customForm);
+    const name = String(formData.get('name') ?? '').trim();
+    const taskIds = formData.getAll('task').map(String) as RoleDefinition['taskIds'][number][];
+    if (!name) {
+      this.customError.textContent = 'Введите имя персонажа.';
+      this.customError.hidden = false;
+      return;
+    }
+    if (taskIds.length === 0) {
+      this.customError.textContent = 'Выберите хотя бы одну задачу.';
+      this.customError.hidden = false;
+      return;
+    }
+    const id = `custom-${Date.now()}` as RoleDefinition['id'];
+    const role: RoleDefinition = {
+      id,
+      name,
+      shortName: name.split(' ')[0] || name,
+      description: 'Созданный специалист отдела паспортизации.',
+      taskIds,
+      primaryColor: Number.parseInt(String(formData.get('primary')).slice(1), 16),
+      accentColor: 0xffd166,
+      skinColor: Number.parseInt(String(formData.get('skin')).slice(1), 16),
+      hairColor: Number.parseInt(String(formData.get('hair')).slice(1), 16),
+      isCustom: true,
+    };
+    this.customRoles.push(role);
+    try {
+      localStorage.setItem('office-runner-custom-roles', JSON.stringify(this.customRoles));
+    } catch {
+      this.announce('Персонаж сохранён только до перезагрузки.');
+    }
+    this.selectedRole = role;
+    this.customDialog.close();
+    this.renderRoles();
+    this.callbacks.onRolePreview(role);
+    this.announce(`Персонаж ${name} создан.`);
+  }
+
+  private readCustomRoles(): RoleDefinition[] {
+    try {
+      const raw = localStorage.getItem('office-runner-custom-roles');
+      if (!raw) return [];
+      const parsed = JSON.parse(raw) as RoleDefinition[];
+      if (!Array.isArray(parsed)) return [];
+      return parsed.filter((role) => role && typeof role.name === 'string' && Array.isArray(role.taskIds));
+    } catch {
+      return [];
     }
   }
 

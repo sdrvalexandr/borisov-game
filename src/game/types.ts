@@ -1,4 +1,4 @@
-export type RoleId = 'sidorov' | 'stukalov' | 'skachkov' | 'chernyshev' | 'samsonov' | 'strunnikova' | 'tikhonova' | 'secret';
+export type RoleId = 'sidorov' | 'stukalov' | 'skachkov' | 'chernyshev' | 'samsonov' | 'strunnikova' | 'tikhonova' | 'secret' | `custom-${string}`;
 export type TaskId =
   | 'presentation'
   | 'documents'
@@ -37,6 +37,9 @@ export interface RoleDefinition {
   taskIds: readonly TaskId[];
   primaryColor: number;
   accentColor: number;
+  skinColor?: number;
+  hairColor?: number;
+  isCustom?: boolean;
 }
 
 export interface TaskDefinition {
