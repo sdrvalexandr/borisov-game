@@ -10,6 +10,11 @@ interface ActiveObstacle {
   key: string;
 }
 
+const BOSS_GAPS = [1.3, 2, 2.75, 3.5] as const;
+const BOSS_FURTHEST_Z = PLAYER_Z + BOSS_GAPS[3];
+const BOSS_SHOULDER_OFFSET = 1.15;
+const FIRST_SEGMENT_Z = 4 + SEGMENT_LENGTH;
+
 export class OfficeScene {
   private renderer: THREE.WebGLRenderer;
   private scene: THREE.Scene;
@@ -43,23 +48,31 @@ export class OfficeScene {
     this.scene.background = new THREE.Color(0x8199a8);
     this.scene.fog = new THREE.Fog(0x8199a8, 25, 82);
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 150);
-    this.camera.position.set(0, 4.35, CAMERA_Z);
+    this.camera.position.set(0, 3.85, CAMERA_Z);
     this.camera.lookAt(0, 1.1, -9);
     this.scene.add(new THREE.HemisphereLight(0xfff3d6, 0x41536a, 2.1));
     const sunlight = new THREE.DirectionalLight(0xffe4b5, 2.4);
     sunlight.position.set(-4, 8, 5);
     this.scene.add(sunlight);
+    const phoneLandscape = window.matchMedia('(any-pointer: coarse) and (orientation: landscape) and (max-height: 540px)');
+    const ceilingLights: THREE.Group[] = [];
     for (let index = 0; index < SEGMENT_COUNT; index += 1) {
-      const segment = createOfficeSegment(index);
-      segment.position.z = 4 - index * SEGMENT_LENGTH;
-      this.segments.push(segment);
-      this.scene.add(segment);
+      const { group, lights } = createOfficeSegment(index);
+      group.position.z = FIRST_SEGMENT_Z - index * SEGMENT_LENGTH;
+      this.segments.push(group);
+      ceilingLights.push(lights);
+      this.scene.add(group);
     }
+    const updateCeilingLights = () => {
+      for (const lights of ceilingLights) lights.visible = !phoneLandscape.matches;
+    };
+    phoneLandscape.addEventListener('change', updateCeilingLights, { signal: this.events.signal });
+    updateCeilingLights();
     this.player = createActor(role);
     this.player.group.position.set(0, 0, PLAYER_Z);
     this.scene.add(this.player.group);
     this.boss = createActor(role, true);
-    this.boss.group.position.set(1.55, 0, 3.4);
+    this.boss.group.position.set(BOSS_SHOULDER_OFFSET, 0, BOSS_FURTHEST_Z);
     this.scene.add(this.boss.group);
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(this.container);
@@ -77,12 +90,14 @@ export class OfficeScene {
   reset(): void {
     this.elapsed = 0;
     this.segments.forEach((segment, index) => {
-      segment.position.z = 4 - index * SEGMENT_LENGTH;
+      segment.position.z = FIRST_SEGMENT_Z - index * SEGMENT_LENGTH;
     });
     for (const id of [...this.obstacles.keys()]) this.releaseObstacle(id);
     for (const id of [...this.coins.keys()]) this.releaseCoin(id);
     this.player.group.position.set(0, 0, PLAYER_Z);
-    this.boss.group.position.set(1.55, 0, 3.4);
+    this.boss.group.position.set(BOSS_SHOULDER_OFFSET, 0, BOSS_FURTHEST_Z);
+    this.boss.group.rotation.y = 0;
+    this.boss.randomizeVest?.();
   }
 
   render(snapshot: SimulationSnapshot, dt: number, animate = true): void {
@@ -90,7 +105,7 @@ export class OfficeScene {
     const travel = animate ? snapshot.speed * dt : 0;
     for (const segment of this.segments) {
       segment.position.z += travel;
-      if (segment.position.z > CAMERA_Z + SEGMENT_LENGTH) {
+      if (segment.position.z > this.camera.position.z + SEGMENT_LENGTH) {
         segment.position.z -= SEGMENT_COUNT * SEGMENT_LENGTH;
       }
     }
@@ -101,11 +116,14 @@ export class OfficeScene {
     this.player.update(this.elapsed, animate, snapshot.player.sliding, snapshot.player.y > 0.05);
 
     const portrait = this.camera.aspect < 0.9;
-    const bossZBase = snapshot.bossDistance === 3 ? 5.4 : snapshot.bossDistance === 2 ? 4.6 : snapshot.bossDistance === 1 ? 3.8 : 2.6;
-    const bossZ = portrait ? bossZBase - 2.1 : bossZBase;
-    this.camera.position.z = portrait ? 11.2 : CAMERA_Z;
-    this.boss.group.position.z = THREE.MathUtils.damp(this.boss.group.position.z, bossZ, 5, dt);
-    this.boss.group.position.x = THREE.MathUtils.damp(this.boss.group.position.x, this.bossScreenX(bossZ), 3, dt);
+    const boss = this.boss.group;
+    const bossZ = PLAYER_Z + BOSS_GAPS[snapshot.bossDistance];
+    // Run at the player's shoulder so both characters stay readable from behind.
+    const bossX = playerX + (playerX < 0 ? -BOSS_SHOULDER_OFFSET : BOSS_SHOULDER_OFFSET);
+    boss.position.z = THREE.MathUtils.damp(boss.position.z, bossZ, 5, dt);
+    boss.position.x = THREE.MathUtils.damp(boss.position.x, bossX, 4, dt);
+    const chaseAngle = Math.atan2(boss.position.x - this.player.group.position.x, boss.position.z - PLAYER_Z);
+    boss.rotation.y = THREE.MathUtils.damp(boss.rotation.y, THREE.MathUtils.clamp(chaseAngle, -0.36, 0.36), 7, dt);
     this.boss.update(this.elapsed + 0.3, animate, false, false);
 
     const activeIds = new Set<number>();
@@ -154,7 +172,7 @@ export class OfficeScene {
     }
 
     const bob = this.reducedMotion || !animate ? 0 : Math.sin(this.elapsed * 7) * 0.025;
-    this.camera.position.y = (portrait ? 5.35 : 4.35) + bob;
+    this.camera.position.y = (portrait ? 4.65 : 3.85) + bob;
     this.camera.lookAt(this.player.group.position.x * 0.08, 1.15, -9);
     this.renderer.render(this.scene, this.camera);
   }
@@ -186,12 +204,6 @@ export class OfficeScene {
     this.coins.delete(id);
   }
 
-  private bossScreenX(bossZ: number): number {
-    const depth = Math.max(2.4, this.camera.position.z - bossZ);
-    const halfWidth = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * this.camera.aspect * depth;
-    return Math.min(2.15, Math.max(0.85, halfWidth - 1.25));
-  }
-
   private resize(): void {
     const { clientWidth, clientHeight } = this.container;
     if (clientWidth === 0 || clientHeight === 0) return;
@@ -206,6 +218,11 @@ export class OfficeScene {
       ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(horizontal / 2) / aspect))
       : landscapeFov;
     this.camera.fov = Math.min(fittedFov, 94);
+    const horizontalSlope = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * aspect;
+    // Leave space for swinging limbs and the briefcase at the edge of the frame.
+    const bossHalfWidth = LANE_X[2] + BOSS_SHOULDER_OFFSET + 2.1;
+    const baseCameraZ = aspect < 0.9 ? 12.6 : CAMERA_Z;
+    this.camera.position.z = Math.max(baseCameraZ, BOSS_FURTHEST_Z + bossHalfWidth / horizontalSlope);
     this.camera.updateProjectionMatrix();
   }
 }

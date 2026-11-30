@@ -4,6 +4,7 @@ import type { ObstacleState, RoleDefinition, TaskDefinition } from './types';
 export interface ActorRig {
   group: THREE.Group;
   update: (time: number, running: boolean, sliding: boolean, airborne: boolean) => void;
+  randomizeVest?: () => void;
 }
 
 const geometries = new Map<string, THREE.BufferGeometry>();
@@ -60,11 +61,12 @@ function addBox(parent: THREE.Object3D, width: number, height: number, depth: nu
   return mesh;
 }
 
-function labelMaterial(text: string): THREE.MeshBasicMaterial {
-  let result = labelMaterials.get(text);
+function labelMaterial(text: string, textureWidth = 1024): THREE.MeshBasicMaterial {
+  const key = `${textureWidth}:${text}`;
+  let result = labelMaterials.get(key);
   if (result) return result;
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
+  canvas.width = textureWidth;
   canvas.height = 192;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Canvas 2D недоступен');
@@ -87,7 +89,7 @@ function labelMaterial(text: string): THREE.MeshBasicMaterial {
   texture.generateMipmaps = true;
   texture.colorSpace = THREE.SRGBColorSpace;
   result = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide, toneMapped: false });
-  labelMaterials.set(text, result);
+  labelMaterials.set(key, result);
   return result;
 }
 
@@ -97,6 +99,31 @@ function addLabel(parent: THREE.Group, text: string, y: number, z: number): void
   const label = new THREE.Mesh(planeGeometry(width, height), labelMaterial(text));
   label.position.set(0, y, z);
   parent.add(label);
+}
+
+function createBossVest(body: THREE.Group): () => void {
+  const orange = 0xff6900;
+  const lime = 0xc0ff00;
+  const reflective = 0xe1e6ec;
+  const panels = [addBox(body, 0.94, 0.96, 0.06, orange, 0, 1.49, 0.28)];
+  for (const side of [-1, 1]) {
+    panels.push(
+      addBox(body, 0.35, 0.96, 0.06, orange, side * 0.29, 1.49, -0.28),
+      addBox(body, 0.35, 0.06, 0.56, orange, side * 0.29, 1.96, 0),
+    );
+    addBox(body, 0.09, 0.29, 0.016, reflective, side * 0.29, 1.81, 0.315);
+    addBox(body, 0.09, 0.82, 0.016, reflective, side * 0.29, 1.5, -0.315);
+  }
+  for (const y of [1.13, 1.29]) {
+    addBox(body, 0.94, 0.08, 0.016, reflective, 0, y, 0.315);
+  }
+  const badge = new THREE.Mesh(planeGeometry(0.76, 0.24), labelMaterial('МГГТ', 384));
+  badge.position.set(0, 1.52, 0.32);
+  body.add(badge);
+  return () => {
+    const fabric = material(Math.random() < 0.5 ? orange : lime);
+    for (const panel of panels) panel.material = fabric;
+  };
 }
 
 export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
@@ -145,9 +172,12 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
   shadow.position.y = 0.015;
   group.add(shadow);
 
+  let randomizeVest: (() => void) | undefined;
   if (isBoss) {
     addBox(body, 0.14, 0.72, 0.04, accent, 0, 1.53, -0.29);
     addBox(body, 0.72, 0.9, 0.12, 0xc28b45, 0.83, 1.03, 0);
+    randomizeVest = createBossVest(body);
+    randomizeVest();
     body.scale.setScalar(1.12);
   } else if (role.id === 'sidorov') {
     createSidorovDetails(body, hair, dark);
@@ -182,6 +212,7 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
 
   return {
     group,
+    randomizeVest,
     update(time, running, sliding, airborne) {
       const stride = running ? Math.sin(time * 12) * 0.72 : 0;
       leftArm.rotation.x = airborne ? -1.2 : stride;
@@ -511,7 +542,8 @@ export function createObstacle(obstacle: ObstacleState, task: TaskDefinition): T
     model.position.y = 1.55;
     addBox(group, 0.12, 2.9, 0.12, 0x566078, -0.94, 1.45, 0);
     addBox(group, 0.12, 2.9, 0.12, 0x566078, 0.94, 1.45, 0);
-    addLabel(group, task.shortTitle, 3.02, 0.15);
+    const modelFront = new THREE.Box3().setFromObject(model).max.z;
+    addLabel(group, task.shortTitle, 4.05, modelFront + 0.1);
   } else {
     addLabel(group, task.shortTitle, 2.45, 0.15);
   }
@@ -545,8 +577,9 @@ function createDesk(): THREE.Group {
   return desk;
 }
 
-export function createOfficeSegment(index: number): THREE.Group {
+export function createOfficeSegment(index: number): { group: THREE.Group; lights: THREE.Group } {
   const group = new THREE.Group();
+  const lights = new THREE.Group();
   const floorColor = index % 2 === 0 ? 0xc9d2d2 : 0xbfcaca;
   addBox(group, 12, 0.16, 12, floorColor, 0, -0.1, 0);
   for (const x of [-3.38, -1.13, 1.13, 3.38]) {
@@ -572,7 +605,8 @@ export function createOfficeSegment(index: number): THREE.Group {
 
   for (const z of [-4, 0, 4]) {
     addBox(group, 11.8, 0.12, 0.16, 0x526a78, 0, 4.65, z);
-    addBox(group, 2.1, 0.06, 0.75, 0xffedbe, index % 2 ? -2.4 : 2.4, 4.55, z);
+    addBox(lights, 2.1, 0.06, 0.75, 0xffedbe, index % 2 ? -2.4 : 2.4, 4.55, z);
   }
-  return group;
+  group.add(lights);
+  return { group, lights };
 }
