@@ -577,16 +577,20 @@ function createDesk(): THREE.Group {
   return desk;
 }
 
-export function createOfficeSegment(index: number): { group: THREE.Group; lights: THREE.Group } {
+export function createOfficeSegment(index: number): { group: THREE.Group; setCeilingLift: (lift: number) => void } {
   const group = new THREE.Group();
-  const lights = new THREE.Group();
+  const walls = new THREE.Group();
+  const ceiling = new THREE.Group();
+  const wallHeight = 4.8;
+  walls.position.y = -0.05;
+  group.add(walls, ceiling);
   const floorColor = index % 2 === 0 ? 0xc9d2d2 : 0xbfcaca;
   addBox(group, 12, 0.16, 12, floorColor, 0, -0.1, 0);
   for (const x of [-3.38, -1.13, 1.13, 3.38]) {
     addBox(group, 0.045, 0.02, 12, 0x93a9aa, x, 0.005, 0);
   }
-  addBox(group, 0.2, 4.8, 12, 0x708897, -6, 2.35, 0);
-  addBox(group, 0.2, 4.8, 12, 0x708897, 6, 2.35, 0);
+  addBox(walls, 0.2, wallHeight, 12, 0x708897, -6, wallHeight / 2, 0);
+  addBox(walls, 0.2, wallHeight, 12, 0x708897, 6, wallHeight / 2, 0);
   addBox(group, 0.24, 0.5, 12, 0x34495e, -5.86, 0.25, 0);
   addBox(group, 0.24, 0.5, 12, 0x34495e, 5.86, 0.25, 0);
 
@@ -604,9 +608,14 @@ export function createOfficeSegment(index: number): { group: THREE.Group; lights
   }
 
   for (const z of [-4, 0, 4]) {
-    addBox(group, 11.8, 0.12, 0.16, 0x526a78, 0, 4.65, z);
-    addBox(lights, 2.1, 0.06, 0.75, 0xffedbe, index % 2 ? -2.4 : 2.4, 4.55, z);
+    addBox(ceiling, 11.8, 0.12, 0.16, 0x526a78, 0, 4.65, z);
+    addBox(ceiling, 2.1, 0.06, 0.75, 0xffedbe, index % 2 ? -2.4 : 2.4, 4.55, z);
   }
-  group.add(lights);
-  return { group, lights };
+  return {
+    group,
+    setCeilingLift(lift) {
+      ceiling.position.y = lift;
+      walls.scale.y = (wallHeight + lift) / wallHeight;
+    },
+  };
 }

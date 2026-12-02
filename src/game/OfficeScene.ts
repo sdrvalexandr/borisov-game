@@ -14,6 +14,8 @@ const BOSS_GAPS = [1.3, 2, 2.75, 3.5] as const;
 const BOSS_FURTHEST_Z = PLAYER_Z + BOSS_GAPS[3];
 const BOSS_SHOULDER_OFFSET = 1.15;
 const FIRST_SEGMENT_Z = 4 + SEGMENT_LENGTH;
+const PHONE_LANDSCAPE_CEILING_LIFT = 1.8;
+const PHONE_PORTRAIT_CEILING_LIFT = 3.2;
 
 export class OfficeScene {
   private renderer: THREE.WebGLRenderer;
@@ -55,19 +57,24 @@ export class OfficeScene {
     sunlight.position.set(-4, 8, 5);
     this.scene.add(sunlight);
     const phoneLandscape = window.matchMedia('(any-pointer: coarse) and (orientation: landscape) and (max-height: 540px)');
-    const ceilingLights: THREE.Group[] = [];
+    const phonePortrait = window.matchMedia('(any-pointer: coarse) and (orientation: portrait) and (max-width: 600px)');
+    const setCeilingLifts: Array<(lift: number) => void> = [];
     for (let index = 0; index < SEGMENT_COUNT; index += 1) {
-      const { group, lights } = createOfficeSegment(index);
+      const { group, setCeilingLift } = createOfficeSegment(index);
       group.position.z = FIRST_SEGMENT_Z - index * SEGMENT_LENGTH;
       this.segments.push(group);
-      ceilingLights.push(lights);
+      setCeilingLifts.push(setCeilingLift);
       this.scene.add(group);
     }
-    const updateCeilingLights = () => {
-      for (const lights of ceilingLights) lights.visible = !phoneLandscape.matches;
+    const updateCeilingHeight = () => {
+      const lift = phonePortrait.matches
+        ? PHONE_PORTRAIT_CEILING_LIFT
+        : phoneLandscape.matches ? PHONE_LANDSCAPE_CEILING_LIFT : 0;
+      for (const setCeilingLift of setCeilingLifts) setCeilingLift(lift);
     };
-    phoneLandscape.addEventListener('change', updateCeilingLights, { signal: this.events.signal });
-    updateCeilingLights();
+    phoneLandscape.addEventListener('change', updateCeilingHeight, { signal: this.events.signal });
+    phonePortrait.addEventListener('change', updateCeilingHeight, { signal: this.events.signal });
+    updateCeilingHeight();
     this.player = createActor(role);
     this.player.group.position.set(0, 0, PLAYER_Z);
     this.scene.add(this.player.group);
