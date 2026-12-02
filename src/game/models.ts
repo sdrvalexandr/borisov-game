@@ -4,6 +4,7 @@ import type { ObstacleState, RoleDefinition, TaskDefinition } from './types';
 export interface ActorRig {
   group: THREE.Group;
   update: (time: number, running: boolean, sliding: boolean, airborne: boolean) => void;
+  nameplate?: THREE.Mesh;
   randomizeVest?: () => void;
 }
 
@@ -93,12 +94,13 @@ function labelMaterial(text: string, textureWidth = 1024): THREE.MeshBasicMateri
   return result;
 }
 
-function addLabel(parent: THREE.Group, text: string, y: number, z: number): void {
+function addLabel(parent: THREE.Group, text: string, y: number, z: number): THREE.Mesh {
   const width = Math.min(4.6, Math.max(2.6, text.length * 0.22));
   const height = width * (192 / 1024);
   const label = new THREE.Mesh(planeGeometry(width, height), labelMaterial(text));
   label.position.set(0, y, z);
   parent.add(label);
+  return label;
 }
 
 export function createSamsonovPickup(role: RoleDefinition): THREE.Group {
@@ -211,12 +213,13 @@ export function createActor(role: RoleDefinition, isBoss = false, showName = tru
     addBox(body, 0.14, 0.55, 0.2, accent, 0.48, 2.38, 0);
     addBox(body, 0.88, 0.1, 0.15, accent, 0, 2.78, 0);
   }
-  if (!isBoss && showName) {
-    addLabel(group, role.id === 'secret' ? 'Александр Борисов' : role.name, 3.45, 0);
-  }
+  const nameplate = !isBoss && showName
+    ? addLabel(group, role.id === 'secret' ? 'Александр Борисов' : role.name, 3.45, 0)
+    : undefined;
 
   return {
     group,
+    nameplate,
     randomizeVest,
     update(time, running, sliding, airborne) {
       const stride = running ? Math.sin(time * 12) * 0.72 : 0;
@@ -582,6 +585,113 @@ function createDesk(): THREE.Group {
   return desk;
 }
 
+// A schematic of Moscow shared by the wall map and the plan coming out of the plotter.
+let cityPlan: THREE.MeshBasicMaterial | undefined;
+function planMaterial(): THREE.MeshBasicMaterial {
+  if (cityPlan) return cityPlan;
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 320;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = '#ece5cb';
+  ctx.fillRect(0, 0, 512, 320);
+  ctx.strokeStyle = '#c9bea8';
+  ctx.lineWidth = 2;
+  for (let x = -100; x < 640; x += 22) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 95, 320);
+    ctx.stroke();
+  }
+  for (let y = -80; y < 360; y += 18) {
+    ctx.beginPath();
+    ctx.moveTo(0, y + 75);
+    ctx.lineTo(512, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#c48c4e';
+  ctx.lineWidth = 5;
+  for (const radius of [34, 66, 112, 193]) {
+    ctx.beginPath();
+    ctx.ellipse(255, 155, radius * 1.2, radius, -0.22, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.moveTo(-10, 104);
+  ctx.bezierCurveTo(100, 8, 70, 288, 187, 190);
+  ctx.bezierCurveTo(275, 97, 235, 219, 334, 185);
+  ctx.bezierCurveTo(432, 151, 372, 273, 534, 261);
+  ctx.lineWidth = 12;
+  ctx.strokeStyle = '#78aeba';
+  ctx.stroke();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  cityPlan = new THREE.MeshBasicMaterial({ map: texture, side: THREE.DoubleSide });
+  return cityPlan;
+}
+
+function addPlotter(room: THREE.Group): void {
+  for (const x of [-1.25, 1.25]) {
+    addBox(room, 0.16, 1.3, 0.52, 0x425160, x, 0.65, 0);
+    addBox(room, 0.32, 0.14, 0.96, 0x425160, x, 0.07, 0);
+  }
+  addBox(room, 3.2, 0.68, 0.95, 0xd7d8cb, 0, 1.47, 0);
+  addBox(room, 2.62, 0.15, 0.07, 0x283542, 0, 1.42, 0.48);
+  addBox(room, 0.32, 0.14, 0.08, 0x499c9e, 1.38, 1.65, 0.48);
+  const paper = new THREE.PlaneGeometry(1.95, 1, 1, 14);
+  const points = paper.attributes.position;
+  for (let i = 0; i < points.count; i++) {
+    const t = 0.5 - points.getY(i);
+    points.setXYZ(i, points.getX(i), 0.09 + 1.31 * (1 - t) ** 2, 0.51 + 0.86 * t ** 2);
+  }
+  room.add(new THREE.Mesh(paper, planMaterial()));
+  for (let i = 0; i < 3; i++) {
+    const roll = cylinder(0.17, 0.17, 1.5 + 0.22 * i, 0xf1eddd, 12);
+    roll.position.set(1.95 + 0.34 * i, 0.75 + 0.11 * i, 0);
+    room.add(roll);
+  }
+}
+
+function addArchive(room: THREE.Group): void {
+  for (const x of [-3, 0, 3]) addBox(room, 0.12, 3.3, 0.85, 0x384a5a, x, 1.65, 0);
+  for (let level = 0; level < 3; level++) {
+    const y = 0.2 + level;
+    addBox(room, 6.15, 0.12, 0.88, 0x556b78, 0, y, 0);
+    for (let i = 0; i < 6; i++) {
+      const x = -2.52 + i * 1.01;
+      const carton = (level + Math.floor(i / 3)) % 2 === 0;
+      if (carton) {
+        addBox(room, 0.89, 0.66, 0.72, 0xb89163, x, y + 0.39, 0);
+        addBox(room, 0.36, 0.14, 0.025, 0xe9dfbd, x, y + 0.48, 0.37);
+      } else {
+        for (const offset of [-0.24, 0.24]) {
+          addBox(room, 0.42, 0.78, 0.65, 0x416499, x + offset, y + 0.45, 0);
+          addBox(room, 0.19, 0.3, 0.025, 0xe7e6d9, x + offset, y + 0.52, 0.33);
+        }
+      }
+    }
+  }
+}
+
+function addMeetingRoom(room: THREE.Group): void {
+  const map = new THREE.Mesh(planeGeometry(4.5, 2.35), planMaterial());
+  map.position.set(0, 2.65, -0.34);
+  room.add(map);
+  addBox(room, 4.5, 0.13, 1, 0xb8885a, 0, 1.03, 0.33);
+  for (const x of [-1.5, 1.5]) {
+    addBox(room, 0.22, 1, 0.66, 0x4c5c65, x, 0.5, 0.33);
+    addBox(room, 0.65, 0.15, 0.58, 0x354858, x, 0.54, 1.01);
+    addBox(room, 0.65, 0.63, 0.12, 0x354858, x, 0.88, 1.26);
+    addBox(room, 0.21, 0.5, 0.28, 0x526475, x, 0.25, 1.01);
+  }
+  const glass = new THREE.Mesh(planeGeometry(6.6, 3.55),
+    new THREE.MeshBasicMaterial({ color: 0xa2dfe8, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide }));
+  glass.position.set(0, 1.8, 1.46);
+  room.add(glass);
+  for (const x of [-3.3, 0, 3.3]) addBox(room, 0.08, 3.6, 0.09, 0x536e78, x, 1.8, 1.46);
+  addBox(room, 6.65, 0.09, 0.09, 0x536e78, 0, 3.6, 1.46);
+}
+
 export function createOfficeSegment(index: number): { group: THREE.Group; setCeilingLift: (lift: number) => void } {
   const group = new THREE.Group();
   const walls = new THREE.Group();
@@ -599,17 +709,29 @@ export function createOfficeSegment(index: number): { group: THREE.Group; setCei
   addBox(group, 0.24, 0.5, 12, 0x34495e, -5.86, 0.25, 0);
   addBox(group, 0.24, 0.5, 12, 0x34495e, 5.86, 0.25, 0);
 
-  for (const z of [-3.6, 3.6]) {
-    const leftDesk = createDesk();
-    leftDesk.position.set(-4.65, 0, z);
-    leftDesk.rotation.y = Math.PI / 2;
-    group.add(leftDesk);
-    const rightDesk = createDesk();
-    rightDesk.position.set(4.65, 0, -z);
-    rightDesk.rotation.y = -Math.PI / 2;
-    group.add(rightDesk);
-    addBox(group, 1.2, 0.16, 1.1, index % 2 ? 0xff7a59 : 0x5c7cfa, -4.6, 0.5, z + 1.45);
-    addBox(group, 1.2, 0.16, 1.1, index % 2 ? 0x5c7cfa : 0xff7a59, 4.6, 0.5, -z - 1.45);
+  // Each nine-segment loop interleaves three landmarks with ordinary workstations.
+  const roomSide = index === 2 || index === 5 ? -1 : index === 8 ? 1 : 0;
+  if (roomSide) {
+    const room = new THREE.Group();
+    room.position.set(roomSide * 5.48, 0, 0);
+    room.rotation.y = -roomSide * Math.PI / 2;
+    if (index === 2) addPlotter(room);
+    if (index === 5) addArchive(room);
+    if (index === 8) addMeetingRoom(room);
+    const sign = addLabel(room, index === 2 ? 'ПЛОТТЕРНАЯ' : index === 5 ? 'АРХИВ' : 'ПЕРЕГОВОРНАЯ', 4.05, 0.12);
+    sign.rotation.y = roomSide * Math.PI / 6;
+    group.add(room);
+  }
+  for (const side of [-1, 1]) {
+    if (side === roomSide) continue;
+    for (const z of [-3.6, 3.6]) {
+      const desk = createDesk();
+      desk.position.set(side * 4.65, 0, z);
+      desk.rotation.y = -side * Math.PI / 2;
+      group.add(desk);
+      const seatColor = (index % 2 === 1) === (side === -1) ? 0xff7a59 : 0x5c7cfa;
+      addBox(group, 1.2, 0.16, 1.1, seatColor, side * 4.6, 0.5, z - side * 1.45);
+    }
   }
 
   for (const z of [-4, 0, 4]) {

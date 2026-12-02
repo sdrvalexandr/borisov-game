@@ -10,9 +10,9 @@ interface ActiveObstacle {
   key: string;
 }
 
-const BOSS_GAPS = [1.3, 2, 2.75, 3.5] as const;
+const BOSS_GAPS = [0.15, 0.65, 1.55, 2.6] as const;
 const BOSS_FURTHEST_Z = PLAYER_Z + BOSS_GAPS[3];
-const BOSS_SHOULDER_OFFSET = 1.15;
+const BOSS_SHOULDER_OFFSET = 2.05;
 const FIRST_SEGMENT_Z = 4 + SEGMENT_LENGTH;
 const PHONE_LANDSCAPE_CEILING_LIFT = 1.8;
 const PHONE_PORTRAIT_CEILING_LIFT = 3.2;
@@ -124,13 +124,16 @@ export class OfficeScene {
     this.player.group.position.y = THREE.MathUtils.damp(this.player.group.position.y, snapshot.player.y, 20, dt);
     this.player.update(this.elapsed, animate, snapshot.player.sliding, snapshot.player.y > 0.05);
 
+    if (this.player.nameplate) this.player.nameplate.visible = this.elapsed < 1;
+
     const portrait = this.camera.aspect < 0.9;
     const boss = this.boss.group;
     const bossZ = PLAYER_Z + BOSS_GAPS[snapshot.bossDistance];
     // Run at the player's shoulder so both characters stay readable from behind.
-    const bossX = playerX + (playerX < 0 ? -BOSS_SHOULDER_OFFSET : BOSS_SHOULDER_OFFSET);
+    const shoulder = 1.4 + (BOSS_SHOULDER_OFFSET - 1.4) * snapshot.bossDistance / 3;
+    const bossX = Math.min(this.player.group.position.x + shoulder, LANE_X[2] + 1.4);
     boss.position.z = THREE.MathUtils.damp(boss.position.z, bossZ, 5, dt);
-    boss.position.x = THREE.MathUtils.damp(boss.position.x, bossX, 4, dt);
+    boss.position.x = THREE.MathUtils.damp(boss.position.x, bossX, 14, dt);
     const chaseAngle = Math.atan2(boss.position.x - this.player.group.position.x, boss.position.z - PLAYER_Z);
     boss.rotation.y = THREE.MathUtils.damp(boss.rotation.y, THREE.MathUtils.clamp(chaseAngle, -0.36, 0.36), 7, dt);
     this.boss.update(this.elapsed + 0.3, animate, false, false);
