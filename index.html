@@ -19,6 +19,7 @@
           <h2 class="section-title">Выбери своего специалиста</h2>
           <div id="role-list" class="role-grid" aria-label="Персонажи"></div>
           <button id="start-button" class="primary-button" type="button">Начать забег <span aria-hidden="true">→</span></button>
+          <button id="relay-open" class="secondary-button" type="button">Передай коллеге · эстафета</button>
           <button id="create-role-button" class="secondary-button" type="button">Создать персонажа</button>
           <button id="leaderboard-button" class="text-button" type="button">Таблица рекордов</button>
           <div class="control-hints" aria-label="Управление">
@@ -51,7 +52,7 @@
             <button id="pause-button" class="icon-button" type="button" aria-label="Пауза">ПАУЗА</button>
           </div>
         </div>
-        <div class="distance-pill"><span id="distance-value">0</span> м</div>
+        <div class="distance-pill"><span id="distance-value">0</span> м <span id="delegation" role="status"></span></div>
         <div id="coin-pill" class="coin-pill" hidden>Монеты: <span id="coin-value">0</span></div>
         <div id="touch-controls" aria-label="Экранное управление">
           <button type="button" data-action="left" aria-label="Перейти на дорожку левее"><span aria-hidden="true">←</span><small>Влево</small></button>
@@ -80,6 +81,26 @@
         <p id="leaderboard-empty" hidden>Пока никто не пробежал.</p>
         <p id="leaderboard-error" class="dialog-note" hidden></p>
         <button id="leaderboard-close" class="primary-button" type="button">Закрыть</button>
+      </dialog>
+
+      <dialog id="relay-dialog" aria-labelledby="relay-title">
+        <p class="eyebrow">КОМАНДНЫЙ ЗАБЕГ</p>
+        <h2 id="relay-title">Передай коллеге</h2>
+        <div id="relay-entry">
+          <label class="form-field">Твой специалист <select id="relay-role"></select></label>
+          <button id="relay-create" class="primary-button">Создать комнату</button>
+          <label class="form-field">Код приглашения <input id="relay-code" maxlength="6" autocomplete="off" /></label>
+          <button id="relay-join" class="secondary-button">Войти по коду</button>
+        </div>
+        <div id="relay-invite" hidden>
+          <img id="relay-qr" width="132" height="132" alt="QR-код для входа в комнату">
+          <a id="relay-link"></a>
+        </div>
+        <p id="relay-players"></p>
+        <p id="relay-status" role="status"></p>
+        <p id="relay-error" role="alert"></p>
+        <button id="relay-action" class="primary-button" hidden></button>
+        <button id="relay-close" class="text-button">Назад</button>
       </dialog>
 
       <dialog id="pause-dialog" aria-labelledby="pause-title">
@@ -131,7 +152,7 @@
         <div class="panel result-panel">
           <p class="eyebrow">НАЧАЛЬНИК ДОГНАЛ</p>
           <h2 id="game-over-title">ПРИДЁТСЯ<br /><span>ПОРАБОТАТЬ</span></h2>
-          <p id="game-over-message">Забег окончен, но задачи остались.</p>
+          <p id="game-over-message"></p>
           <p id="coins-earned" class="coins-earned" hidden></p>
           <div class="result-stats">
             <div><span>Счёт</span><strong id="final-score">0</strong></div>

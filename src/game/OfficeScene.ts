@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { CAMERA_Z, LANE_X, PLAYER_Z, SEGMENT_COUNT, SEGMENT_LENGTH } from './config';
-import { TASKS } from './content';
-import { createActor, createCoin, createObstacle, createOfficeSegment } from './models';
+import { ROLES, TASKS } from './content';
+import { createActor, createCoin, createSamsonovPickup, createObstacle, createOfficeSegment } from './models';
 import type { ActorRig } from './models';
 import type { RoleDefinition, SimulationSnapshot } from './types';
 
@@ -26,6 +26,7 @@ export class OfficeScene {
   private segments: THREE.Group[] = [];
   private player: ActorRig;
   private boss: ActorRig;
+  private samsonov = createSamsonovPickup(ROLES.find(role => role.id === 'samsonov')!);
   private obstacles = new Map<number, ActiveObstacle>();
   private coins = new Map<number, THREE.Group>();
   private coinPool: THREE.Group[] = [];
@@ -47,6 +48,7 @@ export class OfficeScene {
       onContextLost();
     }, { signal: this.events.signal });
     this.scene = new THREE.Scene();
+    this.scene.add(this.samsonov);
     this.scene.background = new THREE.Color(0x8199a8);
     this.scene.fog = new THREE.Fog(0x8199a8, 25, 82);
     this.camera = new THREE.PerspectiveCamera(60, 1, 0.1, 150);
@@ -156,6 +158,9 @@ export class OfficeScene {
     for (const id of this.obstacles.keys()) {
       if (!activeIds.has(id)) this.releaseObstacle(id);
     }
+
+    this.samsonov.visible = !!snapshot.pickup;
+    if (snapshot.pickup) this.samsonov.position.set(LANE_X[snapshot.pickup.lane], 0, snapshot.pickup.z);
 
     const activeCoinIds = new Set<number>();
     for (const coin of snapshot.coins) {

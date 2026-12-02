@@ -3,6 +3,9 @@
 
 import json
 import os
+import re
+import secrets
+from threading import Lock
 import sqlite3
 import time
 from datetime import datetime, timezone
@@ -116,6 +119,96 @@ def leaderboard():
     return [{"rank": rank_of(row["score"]), "name": row["name"], "score": row["score"]} for row in rows]
 
 
+# Rooms live for the duration of a party. Each turn has one owner and one revision.
+rooms = {}
+room_lock = Lock()
+role_ids = {"sidorov", "stukalov", "skachkov", "chernyshev", "samsonov", "strunnikova", "tikhonova", "secret"}
+
+
+def valid_progress(p, lower, upper):
+    if not isinstance(p, dict):
+        return False
+
+    def number(key, lo, hi, integer=False):
+        v = p.get(key)
+        return type(v) in ((int,) if integer else (int, float)) and lo <= v <= hi
+
+    return (number("distance", lower, upper) and number("bossDistance", 0, 3, True)
+            and number("cleanRunTime", 0, 12) and type(p.get("charged")) is bool
+            and number("nextPickup", p["distance"] - 2, p["distance"] + 852)
+            and all(number(key, 0, 10000000, True) for key in
+                    ("coinCount", "completedTasks", "failedTasks", "delegated", "selfDelegated"))
+            and (p.get("lastDelegated") is None or isinstance(p["lastDelegated"], str)
+                 and len(p["lastDelegated"]) <= 40))
+
+
+def relay(data, token):
+    if not re.fullmatch(r"[a-f0-9]{32}", token):
+        return 400, {"error": "Откройте комнату заново."}
+    op = data.get("action")
+    code = data.get("code", "")
+    now = time.monotonic()
+    with room_lock:
+        for old in [key for key, room in rooms.items() if now - room["seen"] > 14400]:
+            del rooms[old]
+        if op == "create":
+            code = next((k for k, r in rooms.items() if token in r["members"]), None)
+            if code is None:
+                if len(rooms) >= 500 or data.get("role") not in role_ids:
+                    return 400, {"error": "Не удалось создать комнату."}
+                code = secrets.token_hex(3).upper()
+                while code in rooms:
+                    code = secrets.token_hex(3).upper()
+                rooms[code] = {"members": {token: data["role"]}, "turn": 0, "phase": "lobby",
+                               "progress": None, "revision": 0, "reason": None, "seen": now}
+        r = rooms.get(code)
+        if not r:
+            return 404, {"error": "Комната закрыта или код неверен."}
+        members = r["members"]
+        if op == "join" and token not in members:
+            if r["phase"] != "lobby" or len(members) >= 8 or data.get("role") not in role_ids:
+                return 409, {"error": "Войти можно до старта, максимум восемь игроков."}
+            members[token] = data["role"]
+        if token not in members:
+            return 403, {"error": "Сначала войдите в комнату."}
+        me = list(members).index(token)
+        if op in ("start", "accept", "pass", "finish", "leave"):
+            # A repeated request after a lost response just reads the newer state.
+            if op == "leave" or data.get("revision") == r["revision"]:
+                phase = r["phase"]
+                if op == "leave":
+                    if phase == "lobby" and len(members) > 1:
+                        del members[token]
+                        return 200, {}
+                    r["phase"] = "closed"
+                elif op == "start" and me == 0 and phase == "lobby" and len(members) >= 2:
+                    r["phase"] = "ready"
+                elif op == "accept" and me == r["turn"] and phase == "ready":
+                    r["phase"] = "running"
+                elif op in ("pass", "finish") and me == r["turn"] and phase == "running":
+                    lower = (r["progress"] or {}).get("distance", 0)
+                    target = (int(lower // 500) + 1) * 500
+                    p = data.get("progress")
+                    if not valid_progress(p, target if op == "pass" else lower, target + 3):
+                        return 400, {"error": "Неверная отметка передачи."}
+                    if op == "pass":
+                        r["turn"] = (me + 1) % len(members)
+                        r["phase"] = "ready"
+                    else:
+                        reason = data.get("reason")
+                        if not isinstance(reason, str) or len(reason) > 80:
+                            return 400, {"error": "Неверный результат."}
+                        r["reason"] = reason
+                        r["phase"] = "finished"
+                    r["progress"] = p
+                else:
+                    return 409, {"error": "Сейчас другой этап эстафеты."}
+                r["revision"] += 1
+        r["seen"] = now
+        return 200, {**{k: r[k] for k in ("phase", "turn", "revision", "progress", "reason")},
+                     "me": me, "roles": list(members.values()), "code": code}
+
+
 class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         return
@@ -142,6 +235,15 @@ class Handler(BaseHTTPRequestHandler):
     def route(self):
         path = urlparse(self.path).path
         try:
+            if path == "/api/relay" and self.command == "POST":
+                length = int(self.headers.get("content-length", "0"))
+                if not 0 < length <= 4096:
+                    self.send_json(400, {"error": "Некорректный запрос"})
+                    return
+                data = json.loads(self.rfile.read(length))
+                status, result = relay(data, self.headers.get("X-Player", ""))
+                self.send_json(status, result)
+                return
             if path == "/api/leaderboard" and self.command == "GET":
                 self.send_json(200, {"entries": leaderboard()})
                 return

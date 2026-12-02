@@ -27,7 +27,7 @@ export type TaskId =
 export type Lane = 0 | 1 | 2;
 export type Avoidance = 'jump' | 'slide' | 'lane';
 export type InputAction = 'left' | 'right' | 'jump' | 'slide' | 'pause';
-export type GamePhase = 'menu' | 'running' | 'task' | 'paused' | 'gameOver';
+export type GamePhase = 'menu' | 'running' | 'task' | 'paused' | 'gameOver' | 'relay';
 
 export interface RoleDefinition {
   id: RoleId;
@@ -73,7 +73,23 @@ export interface CoinState {
   collected: boolean;
 }
 
+export interface RunProgress {
+  distance: number;
+  completedTasks: number;
+  failedTasks: number;
+  delegated: number;
+  selfDelegated: number;
+  lastDelegated: TaskId | null;
+  bossDistance: 0 | 1 | 2 | 3;
+  cleanRunTime: number;
+  coinCount: number;
+  charged: boolean;
+  nextPickup: number;
+}
+
 export interface SimulationSnapshot {
+  pickup: { lane: Lane; z: number } | null;
+  charged: boolean;
   distance: number;
   score: number;
   speed: number;
@@ -86,6 +102,7 @@ export interface SimulationSnapshot {
 
 export type StepResult =
   | { kind: 'none' }
+  | { kind: 'delegated'; taskId: TaskId }
   | { kind: 'collision'; obstacle: ObstacleState };
 
 export interface TaskResult {

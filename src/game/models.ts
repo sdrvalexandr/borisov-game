@@ -101,6 +101,16 @@ function addLabel(parent: THREE.Group, text: string, y: number, z: number): void
   parent.add(label);
 }
 
+export function createSamsonovPickup(role: RoleDefinition): THREE.Group {
+  const pickup = new THREE.Group();
+  const actor = createActor(role, false, false);
+  actor.group.rotation.y = Math.PI;
+  pickup.add(actor.group);
+  addBox(pickup, 0.53, 0.36, 0.1, 0xffc857, 0.60, 1.05, 0.25);
+  addLabel(pickup, 'Делегировать Самсонову', 3.45, 0);
+  return pickup;
+}
+
 function createBossVest(body: THREE.Group): () => void {
   const orange = 0xff6900;
   const lime = 0xc0ff00;
@@ -126,7 +136,7 @@ function createBossVest(body: THREE.Group): () => void {
   };
 }
 
-export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
+export function createActor(role: RoleDefinition, isBoss = false, showName = true): ActorRig {
   const group = new THREE.Group();
   const body = new THREE.Group();
   group.add(body);
@@ -181,32 +191,27 @@ export function createActor(role: RoleDefinition, isBoss = false): ActorRig {
     body.scale.setScalar(1.12);
   } else if (role.id === 'sidorov') {
     createSidorovDetails(body, hair, dark);
-    addLabel(group, role.name, 3.45, 0);
   } else if (role.id === 'tikhonova') {
     createTikhonovaDetails(body, hair, dark);
     createStroller(group);
-    addLabel(group, role.name, 3.45, 0);
   } else if (role.id === 'stukalov') {
     createStukalovDetails(body, dark);
-    addLabel(group, role.name, 3.45, 0);
   } else if (role.id === 'chernyshev') {
     createChernyshevDetails(body, dark);
-    addLabel(group, role.name, 3.45, 0);
   } else if (role.id === 'skachkov') {
     createSidorovDetails(body, hair, dark);
     addEarrings(body);
-    addLabel(group, role.name, 3.45, 0);
   } else if (role.id === 'strunnikova') {
     createStrunnikovaDetails(body, hair, dark);
-    addLabel(group, role.name, 3.45, 0);
   } else if (role.id === 'samsonov') {
     createSamsonovDetails(body, hair, dark);
-    addLabel(group, role.name, 3.45, 0);
   } else {
     addBox(body, 0.62, 0.78, 0.2, 0x263043, 0, 1.45, 0.38);
     addBox(body, 0.14, 0.55, 0.2, accent, -0.48, 2.38, 0);
     addBox(body, 0.14, 0.55, 0.2, accent, 0.48, 2.38, 0);
     addBox(body, 0.88, 0.1, 0.15, accent, 0, 2.78, 0);
+  }
+  if (!isBoss && showName) {
     addLabel(group, role.id === 'secret' ? 'Александр Борисов' : role.name, 3.45, 0);
   }
 

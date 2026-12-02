@@ -115,12 +115,12 @@ export class Hud {
     this.gameOver.hidden = true;
   }
 
-  showRunning(): void {
+  showRunning(role = this.selectedRole): void {
     this.closeLeaderboard();
     this.menu.hidden = true;
     this.hud.hidden = false;
     this.gameOver.hidden = true;
-    this.coinPill.hidden = this.selectedRole.id !== 'strunnikova';
+    this.coinPill.hidden = role.id !== 'strunnikova';
   }
 
   showGameOver(score: number, coinCount = 0, salaryBonus = false): void {

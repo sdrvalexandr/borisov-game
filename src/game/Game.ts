@@ -1,14 +1,20 @@
 import { MAX_FRAME_DELTA } from './config';
 import { ROLES, TASKS } from './content';
+import { Relay } from './Relay';
+import { report } from './report';
 import { Hud } from './Hud';
 import { InputController } from './InputController';
 import { OfficeScene } from './OfficeScene';
 import { RunnerSimulation } from './RunnerSimulation';
 import { SoundManager } from './SoundManager';
 import { TaskManager } from './TaskManager';
-import type { GamePhase, InputAction, RoleDefinition, TaskId } from './types';
+import type { GamePhase, InputAction, RoleDefinition, RunProgress, TaskId } from './types';
 
 export class Game {
+  private relay: Relay;
+  private noticeUntil = 0;
+  private delegationNotice = '';
+  private badge: HTMLElement;
   private office: OfficeScene;
   private hud: Hud;
   private input: InputController;
@@ -43,6 +49,8 @@ export class Game {
         this.office.reset();
       },
     });
+    this.relay = new Relay((role, progress) => this.startRun(role, progress), () => this.showMenu());
+    this.badge = root.querySelector<HTMLElement>('#delegation')!;
     this.hud.updateSound(this.sound.isMuted);
     this.input = new InputController(root);
     this.input.onAction((action) => this.handleAction(action));
@@ -58,7 +66,14 @@ export class Game {
     this.bindButton(root, '#pause-button', () => this.pause());
     this.bindButton(root, '#resume-button', () => this.resume());
     this.bindButton(root, '#restart-button', () => this.startRun(this.role));
-    this.bindButton(root, '#menu-button', () => this.showMenu());
+    this.bindButton(root, '#menu-button', () => {
+      if (this.relay.active) {
+        this.pauseDialog.close();
+        this.tasks.close();
+        this.phase = 'relay';
+        this.relay.abandon();
+      } else this.showMenu();
+    });
     this.bindButton(root, '#retry-button', () => this.startRun(this.role));
     this.bindButton(root, '#change-role-button', () => this.showMenu());
     this.bindButton(root, '#sound-button', () => {
@@ -93,15 +108,28 @@ export class Game {
         return;
       }
       if (this.phase === 'running') {
-        const result = this.simulation.update(dt);
+        const result = this.simulation.update(dt, this.relay.active ? this.relay.target : Infinity);
         if (result.kind === 'collision') this.beginTask(result.obstacle.taskId);
+        if (result.kind === 'delegated') {
+          this.delegationNotice = this.role.id === 'samsonov' ? 'Исполнитель: вы' : `${TASKS[result.taskId].title} → Самсонову`;
+          this.noticeUntil = time + 2600;
+          this.sound.play('success');
+        }
+        if (this.phase === 'running' && this.relay.active && this.simulation.snapshot.distance >= this.relay.target) {
+          this.phase = 'relay';
+          this.input.setEnabled(false);
+          this.relay.submit(this.simulation.progress);
+        }
       } else if (this.phase === 'task') {
         this.tasks.update(dt);
       }
       if (this.phase !== 'paused') {
         const animate = this.phase === 'running' || this.phase === 'menu';
         this.office.render(this.simulation.snapshot, dt, animate);
-        this.hud.update(this.simulation.snapshot);
+        const snapshot = this.simulation.snapshot;
+        this.hud.update(snapshot);
+        const label = snapshot.charged ? 'Делегировать Самсонову ×1' : time < this.noticeUntil ? this.delegationNotice : '';
+        if (this.badge.textContent !== label) this.badge.textContent = label;
       }
       this.frameId = requestAnimationFrame(this.tick);
     };
@@ -120,6 +148,7 @@ export class Game {
     this.events.abort();
     this.sceneObserver?.disconnect();
     this.input.dispose();
+    this.relay.dispose();
     this.tasks.dispose();
     this.hud.dispose();
     this.office.dispose();
@@ -127,15 +156,18 @@ export class Game {
     if (this.pauseDialog.open) this.pauseDialog.close();
   }
 
-  private startRun(role: RoleDefinition): void {
+  private startRun(role: RoleDefinition, progress?: RunProgress): void {
     this.tasks.close();
     if (this.pauseDialog.open) this.pauseDialog.close();
     this.role = role;
     this.phase = 'running';
-    this.simulation.reset(role);
+    this.noticeUntil = 0;
+    this.simulation.reset(role, progress);
+    document.getElementById('restart-button')!.hidden = this.relay.active;
+    document.getElementById('menu-button')!.textContent = this.relay.active ? 'Завершить эстафету для всех' : 'В меню';
     this.office.setRole(role);
     this.office.reset();
-    this.hud.showRunning();
+    this.hud.showRunning(role);
     this.input.setEnabled(true);
     this.sound.unlock();
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
@@ -145,14 +177,7 @@ export class Game {
   private beginTask(taskId: TaskId): void {
     this.sound.play('collision');
     if (TASKS[taskId].mechanic === 'fatal') {
-      this.phase = 'gameOver';
-      this.input.setEnabled(false);
-      this.sound.play('caught');
-      this.hud.showGameOver(
-        this.simulation.snapshot.score,
-        this.simulation.snapshot.coinCount,
-        taskId === 'salary' && this.role.id === 'strunnikova',
-      );
+      this.finish(taskId);
       return;
     }
     this.phase = 'task';
@@ -161,9 +186,7 @@ export class Game {
       const resolution = this.simulation.resolveTask(result.success);
       this.sound.play(result.success ? 'success' : 'fail');
       if (resolution.caught) {
-        this.phase = 'gameOver';
-        this.sound.play('caught');
-        this.hud.showGameOver(this.simulation.snapshot.score);
+        this.finish(taskId);
       } else {
         this.phase = 'running';
         this.input.setEnabled(true);
@@ -171,6 +194,20 @@ export class Game {
         this.previousTime = performance.now();
       }
     });
+  }
+
+  private finish(taskId: TaskId) {
+    this.phase = 'gameOver';
+    this.input.setEnabled(false);
+    this.sound.play('caught');
+    const reason = TASKS[taskId].title;
+    if (this.relay.active) {
+      this.relay.submit(this.simulation.progress, reason);
+      return;
+    }
+    const { score, coinCount } = this.simulation.snapshot;
+    this.hud.showGameOver(score, coinCount, taskId === 'salary' && this.role.id === 'strunnikova');
+    document.getElementById('game-over-message')!.textContent = report(this.role.name, this.simulation.progress, reason);
   }
 
   private handleAction(action: InputAction): void {

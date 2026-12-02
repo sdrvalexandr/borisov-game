@@ -17,6 +17,8 @@ import type {
   ObstacleState,
   PlayerState,
   RoleDefinition,
+  RunProgress,
+  TaskId,
   SimulationSnapshot,
   StepResult,
 } from './types';
@@ -28,6 +30,13 @@ export class RunnerSimulation {
   private player: PlayerState = { lane: 1, y: 0, sliding: false };
   private obstacles: ObstacleState[] = [];
   private coins: CoinState[] = [];
+  private pickup: { lane: Lane; z: number } | null = null;
+  private charged = false;
+  private nextPickup = 750;
+  private delegated = 0;
+  private selfDelegated = 0;
+  private lastDelegated: TaskId | null = null;
+  private failedTasks = 0;
   private distance = 0;
   private speed = START_SPEED;
   private bossDistance: 0 | 1 | 2 | 3 = 3;
@@ -48,7 +57,7 @@ export class RunnerSimulation {
     this.reset(role);
   }
 
-  reset(role = this.role): void {
+  reset(role = this.role, progress?: RunProgress): void {
     this.role = role;
     this.player = { lane: 1, y: 0, sliding: false };
     this.obstacles = [];
@@ -67,6 +76,21 @@ export class RunnerSimulation {
     this.nextObstacleId = 1;
     this.nextCoinId = 1;
     this.seed = 0x9e3779b9;
+    this.pickup = null;
+    this.charged = progress?.charged ?? false;
+    this.nextPickup = progress?.nextPickup ?? (650 + Math.random() * 200);
+    this.delegated = progress?.delegated ?? 0;
+    this.selfDelegated = progress?.selfDelegated ?? 0;
+    this.lastDelegated = progress?.lastDelegated ?? null;
+    this.failedTasks = progress?.failedTasks ?? 0;
+    if (progress) {
+      this.distance = progress.distance;
+      this.bossDistance = progress.bossDistance;
+      this.cleanRunTime = progress.cleanRunTime;
+      this.coinCount = progress.coinCount;
+      this.completedTasks = progress.completedTasks;
+      this.speed = Math.min(MAX_SPEED, START_SPEED + this.distance / SPEED_DISTANCE_SCALE);
+    }
     this.spawnRow(-SPAWN_GAP_START);
     this.spawnRow(-SPAWN_GAP_START * 2);
     this.spawnRow(-SPAWN_GAP_START * 3);
@@ -86,7 +110,8 @@ export class RunnerSimulation {
     }
   }
 
-  update(dt: number): StepResult {
+  update(dt: number, stopAt = Infinity): StepResult {
+    dt = Math.min(dt, (stopAt - this.distance) / this.speed);
     if (dt <= 0) return { kind: 'none' };
     this.distance += this.speed * dt;
     this.speed = Math.min(MAX_SPEED, START_SPEED + this.distance / SPEED_DISTANCE_SCALE);
@@ -126,6 +151,21 @@ export class RunnerSimulation {
       this.coinCount += 1;
     }
 
+    if (this.nextPickup - this.distance < 65) {
+      const z = PLAYER_Z + this.distance - this.nextPickup;
+      if (!this.pickup) {
+        const clear = LANES.filter(lane => !this.obstacles.some(o => o.lane === lane && Math.abs(o.z - z) < 4));
+        this.pickup = { lane: clear[Math.floor(this.random() * clear.length)] ?? 1, z };
+      }
+      this.pickup.z = z;
+      const collected = Math.abs(z - PLAYER_Z) <= 1 && this.pickup.lane === this.player.lane;
+      if (collected || z > PLAYER_Z + 1) {
+        if (collected) this.charged = true;
+        this.pickup = null;
+        this.nextPickup += 650 + Math.random() * 200;
+      }
+    }
+
     for (const obstacle of this.obstacles) {
       if (obstacle.resolved || obstacle.lane !== this.player.lane) continue;
       if (Math.abs(obstacle.z - PLAYER_Z) > 0.78) continue;
@@ -134,6 +174,13 @@ export class RunnerSimulation {
         (obstacle.avoidance === 'slide' && this.player.sliding);
       if (verticallyCleared) continue;
       obstacle.resolved = true;
+      if (this.charged) {
+        this.charged = false;
+        this.delegated++;
+        if (this.role.id === 'samsonov') this.selfDelegated++;
+        this.lastDelegated = obstacle.taskId;
+        return { kind: 'delegated', taskId: obstacle.taskId };
+      }
       this.registerCollision();
       return { kind: 'collision', obstacle: { ...obstacle } };
     }
@@ -157,13 +204,24 @@ export class RunnerSimulation {
       this.completedTasks += 1;
       return { caught: false };
     }
+    this.failedTasks++;
     this.bossDistance = Math.max(0, this.bossDistance - 1) as 0 | 1 | 2 | 3;
     return { caught: this.bossDistance === 0 };
+  }
+
+  get progress(): RunProgress {
+    return {
+      distance: this.distance, completedTasks: this.completedTasks, failedTasks: this.failedTasks,
+      bossDistance: this.bossDistance, cleanRunTime: this.cleanRunTime, coinCount: this.coinCount,
+      charged: this.charged, nextPickup: this.nextPickup, delegated: this.delegated,
+      selfDelegated: this.selfDelegated, lastDelegated: this.lastDelegated,
+    };
   }
 
   get snapshot(): SimulationSnapshot {
     return {
       distance: this.distance,
+      pickup: this.pickup, charged: this.charged,
       score: Math.floor(this.distance) + this.completedTasks * 100,
       speed: this.speed,
       bossDistance: this.bossDistance,

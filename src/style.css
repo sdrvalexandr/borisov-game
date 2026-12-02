@@ -1090,3 +1090,13 @@ dialog p:not(.eyebrow) {
     outline: 3px solid Highlight;
   }
 }
+
+#relay-dialog { max-height: 92dvh; overflow-y: auto; }
+#relay-entry { display: grid; gap: .6rem; }
+#relay-entry[hidden] { display: none; }
+#relay-invite img { display: block; margin: 12px auto; image-rendering: pixelated; }
+#relay-link { color: var(--yellow); overflow-wrap: anywhere; }
+#relay-error, #delegation { color: var(--yellow); }
+#delegation:not(:empty) { display: block; text-align: center; }
+.distance-pill:has(#delegation:not(:empty)) { width: max-content; max-width: 90%; text-align: center; }
+#hud:has(#delegation:not(:empty)) .coin-pill { left: 8px; transform: none; }
