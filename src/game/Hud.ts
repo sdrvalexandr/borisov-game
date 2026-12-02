@@ -1,3 +1,4 @@
+import { startMenuGlitch } from './MenuGlitch';
 import { BEST_SCORE_KEY, PLAYER_NAME_KEY } from './config';
 import { ROLES, TASKS } from './content';
 import { fetchLeaderboard, submitScore } from './leaderboard';
@@ -42,6 +43,7 @@ export class Hud {
   private bestScore = 0;
   private pendingScore = 0;
   private customRoles: RoleDefinition[] = [];
+  private stopMenuGlitch?: () => void;
   private rolePreviews: RolePreview[] = [];
   private events = new AbortController();
 
@@ -110,6 +112,8 @@ export class Hud {
   }
 
   showMenu(): void {
+    this.stopMenuGlitch?.();
+    this.stopMenuGlitch = startMenuGlitch(this.menu);
     this.menu.hidden = false;
     this.hud.hidden = true;
     this.gameOver.hidden = true;
@@ -117,6 +121,8 @@ export class Hud {
 
   showRunning(role = this.selectedRole): void {
     this.closeLeaderboard();
+    this.stopMenuGlitch?.();
+    this.stopMenuGlitch = undefined;
     this.menu.hidden = true;
     this.hud.hidden = false;
     this.gameOver.hidden = true;
@@ -145,6 +151,8 @@ export class Hud {
     } else {
       this.coinsEarned.hidden = true;
     }
+    this.stopMenuGlitch?.();
+    this.stopMenuGlitch = undefined;
     this.menu.hidden = true;
     this.hud.hidden = true;
     this.gameOver.hidden = false;
@@ -177,6 +185,7 @@ export class Hud {
   }
 
   dispose(): void {
+    this.stopMenuGlitch?.();
     this.rolePreviews.forEach((preview) => preview.dispose());
     this.events.abort();
   }
@@ -274,6 +283,7 @@ export class Hud {
     this.selectedRole = role;
     this.customDialog.close();
     this.renderRoles();
+    this.showMenu();
     this.callbacks.onRolePreview(role);
     this.announce(`Персонаж ${name} создан.`);
   }

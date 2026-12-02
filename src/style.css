@@ -1100,3 +1100,35 @@ dialog p:not(.eyebrow) {
 #delegation:not(:empty) { display: block; text-align: center; }
 .distance-pill:has(#delegation:not(:empty)) { width: max-content; max-width: 90%; text-align: center; }
 #hud:has(#delegation:not(:empty)) .coin-pill { left: 8px; transform: none; }
+
+.glitch-serif { font: italic 700 1.36em/1 Georgia, serif; vertical-align: -.09em; }
+.glitch-ink { color: #75f3ec; text-shadow: 1px 1px #315388; }
+.glitch-type { font: 700 1.12em/1 monospace; letter-spacing: .18em; color: #ffaba2; vertical-align: .14em; }
+.glitch-wrap, .glitch-wrap-late { position: relative; left: .45em; letter-spacing: .12em; }
+
+.title-rest { position: relative; }
+.title-slice, .menu-signoff { display: none; }
+.glitch-signoff .menu-signoff { display: block; grid-column: -2 / -1; margin: 6px 0; font: .85rem monospace; }
+.glitch-grid .title-slice {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  color: #75f3ec;
+  clip-path: polygon(0 22%, 100% 22%, 100% 34%, 0 34%, 0 63%, 100% 63%, 100% 77%, 0 77%);
+  animation: menu-tear 8s ease-in both;
+}
+.glitch-grid .role-card { --drift: 1; animation: menu-drift 8s ease-in both; }
+.glitch-grid .role-card:nth-child(even) { --drift: -1; }
+@keyframes menu-drift {
+  from { translate: 0; rotate: 0deg; }
+  75% { translate: calc(var(--drift) * 6px) 2px; rotate: calc(var(--drift) * 2deg); }
+  80% { translate: calc(var(--drift) * 3px) -2px; rotate: calc(var(--drift) * 1deg); }
+  to { translate: calc(var(--drift) * 10px) 4px; rotate: calc(var(--drift) * 4deg); }
+}
+@keyframes menu-tear {
+  from { translate: 0; opacity: 0; }
+  65% { translate: 7px; opacity: .8; }
+  72% { translate: -10px; }
+  to { translate: 18px; opacity: 1; }
+}
