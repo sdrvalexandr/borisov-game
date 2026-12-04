@@ -176,10 +176,6 @@ export class Game {
 
   private beginTask(taskId: TaskId): void {
     this.sound.play('collision');
-    if (TASKS[taskId].mechanic === 'fatal') {
-      this.finish(taskId);
-      return;
-    }
     this.phase = 'task';
     this.input.setEnabled(false);
     this.tasks.open(taskId, this.role.id, (result) => {

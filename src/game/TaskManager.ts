@@ -144,7 +144,7 @@ export class TaskManager {
 
   private buildChoice(): void {
     if (!this.activeTask) return;
-    if (this.activeTask.id === 'design') {
+    if (this.activeTask.id === 'design' || this.activeTask.id === 'webDesign') {
       this.buildDesignChoice();
       return;
     }

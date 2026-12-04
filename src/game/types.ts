@@ -46,8 +46,8 @@ export interface TaskDefinition {
   id: TaskId;
   title: string;
   shortTitle: string;
-  duration: 0 | 3 | 4 | 5;
-  mechanic: 'choice' | 'sequence' | 'timing' | 'fatal' | 'count';
+  duration: 3 | 4 | 5;
+  mechanic: 'choice' | 'sequence' | 'timing' | 'count';
   color: number;
 }
 

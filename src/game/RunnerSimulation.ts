@@ -24,6 +24,7 @@ import type {
 } from './types';
 
 const LANES: readonly Lane[] = [0, 1, 2];
+const OBSTACLE_COLLISION_HALF_DEPTH = 0.78;
 
 export class RunnerSimulation {
   private role: RoleDefinition;
@@ -168,7 +169,9 @@ export class RunnerSimulation {
 
     for (const obstacle of this.obstacles) {
       if (obstacle.resolved || obstacle.lane !== this.player.lane) continue;
-      if (Math.abs(obstacle.z - PLAYER_Z) > 0.78) continue;
+      const previousZ = obstacle.z - travel;
+      if (obstacle.z < PLAYER_Z - OBSTACLE_COLLISION_HALF_DEPTH ||
+          previousZ > PLAYER_Z + OBSTACLE_COLLISION_HALF_DEPTH) continue;
       const verticallyCleared =
         (obstacle.avoidance === 'jump' && this.player.y > 1.05) ||
         (obstacle.avoidance === 'slide' && this.player.sliding);
